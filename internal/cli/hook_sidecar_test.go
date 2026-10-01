@@ -24,14 +24,18 @@ func bareSession(t *testing.T) {
 	t.Setenv(sandbox.SidecarSocketEnvVar, "")
 }
 
+// hostTempDir is the temp dir before any test overrides $TMPDIR. Inside a corral sandbox
+// /tmp is not writable, so it is not a safe fallback.
+var hostTempDir = os.TempDir()
+
 // serveHandler serves h on a sidecar and points the hook at it, as inside the sandbox.
 func serveHandler(t *testing.T, h sidecar.Handler) {
 	t.Helper()
 	// Start creates the socket under $TMPDIR. A test TMPDIR under t.TempDir() can push the
-	// socket path over the unix socket limit, so the socket goes under the default temp dir.
+	// socket path over the unix socket limit, so the socket goes under the host temp dir.
 	// The test's TMPDIR comes back after Start, because the hook markers live under it.
 	tmp := os.Getenv("TMPDIR")
-	t.Setenv("TMPDIR", "")
+	t.Setenv("TMPDIR", hostTempDir)
 	s, err := sidecar.Start(h)
 	t.Setenv("TMPDIR", tmp)
 	if err != nil {
