@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/health"
 	"github.com/go-corral/corral/internal/pathutil"
 )
@@ -20,9 +21,9 @@ type Config struct {
 }
 
 // Validate checks providers.block: every entry must be an absolute (or ~-prefixed)
-// path, and no file entry may sit at or under an always-blocked directory. floor
-// arrives ~-expanded and cleaned.
-func (c Config) Validate(floor []string) error {
+// path, and no file entry may sit at or under an always-blocked directory. Entries
+// arrive ~-expanded and cleaned.
+func (c Config) Validate(floor alwaysblocked.Set) error {
 	for _, p := range c.Directories {
 		if err := pathutil.RequireAbs("providers.block.directories", p); err != nil {
 			return err
@@ -35,11 +36,9 @@ func (c Config) Validate(floor []string) error {
 	}
 	// A block.files entry at or under an always-blocked directory is redundant and
 	// signals a likely mistake.
-	for _, floorDir := range floor {
-		for _, bf := range c.Files {
-			if pathutil.AtOrUnder(bf, floorDir) {
-				return fmt.Errorf("providers.block.files: %q is already covered by the always-blocked path %q; remove it", bf, floorDir)
-			}
+	for _, bf := range c.Files {
+		if o := floor.Lexical(bf); o.Kind == alwaysblocked.Inside {
+			return fmt.Errorf("providers.block.files: %q is already covered by the always-blocked path %q; remove it", bf, o.Dir)
 		}
 	}
 	return nil

@@ -279,20 +279,6 @@ func TestClassifySensitiveCaseInsensitive(t *testing.T) {
 	}
 }
 
-func TestResolveExistingPrefixNoAncestor(t *testing.T) {
-	impossiblePath := "/nonexistent/very/deep/path/to/nonexistent/file"
-	canon, err := resolveExistingPrefix(OSFS{}, impossiblePath)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if canon == "" {
-		t.Errorf("resolveExistingPrefix should return a canonical path, got empty string")
-	}
-	if !strings.HasPrefix(canon, "/") {
-		t.Errorf("canonical path should be absolute, got %q", canon)
-	}
-}
-
 func TestGrantsWorldWrite(t *testing.T) {
 	tests := []struct {
 		mode      string

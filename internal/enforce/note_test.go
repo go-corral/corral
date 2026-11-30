@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-corral/corral/internal/config"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 )
 
 // The note is short and factual. The macOS /tmp→$TMPDIR line rides the backend-notes channel,
@@ -14,9 +14,9 @@ func TestSystemNote(t *testing.T) {
 	if first, _, _ := strings.Cut(note, "\n"); !strings.Contains(first, "corral 1.2.3") {
 		t.Errorf("first line must name the version: %q", first)
 	}
-	for _, p := range config.AlwaysBlockedPaths {
-		if !strings.Contains(note, "`"+p+"`") {
-			t.Errorf("note missing always-blocked %q:\n%s", p, note)
+	for _, e := range alwaysblocked.Entries {
+		if !strings.Contains(note, "`"+e.Path+"`") {
+			t.Errorf("note missing always-blocked %q:\n%s", e.Path, note)
 		}
 	}
 	for _, want := range []string{"No setting can open them", "`os`", "`hook`", "[hook:<rule>]", "checks your own tool calls", "not what the started processes do", "propose the named fix", "propose a `providers.paths.ro` grant to read or a `providers.paths.rw` grant to write", "output withheld by corral policy [hook:<rule>]", "In Claude Code, `dangerouslyDisableSandbox` removes only its own per-command sandbox"} {

@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/go-corral/corral/internal/agents"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/pathutil"
-	"github.com/go-corral/corral/internal/policy"
 	"github.com/go-corral/corral/internal/providers"
 	"github.com/go-corral/corral/internal/providers/aiignore"
 	"github.com/go-corral/corral/internal/providers/block"
@@ -63,7 +63,7 @@ func sessionProfiles() ([]string, error) {
 // checkResolvedPathGrants runs the symlink-resolving half of the providers.paths
 // always-blocked guard (launcher-only — reads host state, fail-closed).
 func checkResolvedPathGrants(cfg *config.Config, home string) error {
-	return cfg.Providers.Paths.ValidateResolved(config.AlwaysBlockedExpanded(home))
+	return cfg.Providers.Paths.ValidateResolved(alwaysblocked.For(home))
 }
 
 // pinGlobalConfig pins the resolved global config path into the sandbox env so
@@ -156,22 +156,19 @@ func prepareAuditDir(cfg *config.Config, home string, dryRun bool) error {
 	}
 	// Check where MkdirAll would create it: behind a symlinked ancestor, that can be an
 	// always-blocked path.
-	real, err := policy.CanonicalizeRoot(dir, "")
+	ov, err := alwaysblocked.For(home).Resolved(dir)
 	if err != nil {
 		return fmt.Errorf("policy.audit.path %q: %w", p, err)
 	}
-	for _, f := range config.AlwaysBlockedExpanded(home) {
-		if pathutil.AtOrUnder(dir, f) {
-			return fmt.Errorf("policy.audit.path %q: directory %q overlaps the always-blocked path %q", p, dir, f)
-		}
-		if pathutil.AtOrUnder(real, pathutil.Resolve(f)) {
-			return fmt.Errorf("policy.audit.path %q: directory %q resolves into the always-blocked path %q", p, dir, f)
-		}
-		// A symlinked directory resolves elsewhere, and the self-protect gate guards the resolved
-		// directory, so its target must not contain an always-blocked path.
-		if real != dir && pathutil.Under(pathutil.Resolve(f), real) {
-			return fmt.Errorf("policy.audit.path %q: directory %q resolves to %q, which contains the always-blocked path %q", p, dir, real, f)
-		}
+	switch ov.Kind {
+	case alwaysblocked.Inside:
+		return fmt.Errorf("policy.audit.path %q: directory %q overlaps the always-blocked path %q", p, dir, ov.Dir)
+	case alwaysblocked.ResolvesTo, alwaysblocked.ResolvesInside:
+		return fmt.Errorf("policy.audit.path %q: directory %q resolves into the always-blocked path %q", p, dir, ov.Dir)
+	case alwaysblocked.ResolvesAbove:
+		// The self-protect gate guards the resolved directory, so its target must not contain an
+		// always-blocked path.
+		return fmt.Errorf("policy.audit.path %q: directory %q resolves to %q, which contains the always-blocked path %q", p, dir, ov.Real, ov.Dir)
 	}
 	if dryRun {
 		return nil
@@ -206,9 +203,9 @@ func specParams(cfg *config.Config, home, project string, host map[string]string
 		AgentEnv:       cfg.AgentEnv(),
 		TempEnvAliases: launch.TempEnvAliases,
 		AgentRules:     agentRules(cfg.AgentConfigPaths()),
-		// AlwaysBlockedMaskPaths, not AlwaysBlockedExpanded: an always-blocked dir that is
-		// itself a host symlink must be masked at its real path too.
-		BlockedPaths:   config.AlwaysBlockedMaskPaths(home),
+		// MaskPaths, not Dirs: an always-blocked dir that is itself a host symlink must be
+		// masked at its real path too.
+		BlockedPaths:   alwaysblocked.For(home).MaskPaths(),
 		AgentConfigDir: cfg.AgentConfigDir(home, host),
 		EnvPassthrough: cfg.Providers.Env.Passthrough,
 		HostEnv:        host,

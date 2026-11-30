@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/go-corral/corral/internal/alwaysblocked"
 )
 
 // This file is the single classifier for "is this path a secret/credential artifact?", shared by
@@ -25,22 +27,24 @@ var secretFileExts = map[string]string{
 	".env": "an environment/secrets",
 }
 
-// secretDirComponents map a path segment that is a known secrets directory to a description. These
-// are the classifier's copy of config.AlwaysBlockedPaths' names; a drift-guard test holds the two
-// sets equal.
-var secretDirComponents = map[string]string{
-	".ssh":   "an SSH key directory",
-	".gnupg": "a GPG key directory",
-	".aws":   "an AWS credentials directory",
-	".kube":  "a Kubernetes credentials directory",
-	".azure": "an Azure credentials directory",
-}
+// secretDirComponents map a path segment that is a known secrets directory to a description.
+// secretDirPairs anchor a segment that is a secrets directory only under a specific parent: a bare
+// "gcloud" would false-positive a vendored gcloud/ directory.
+var secretDirComponents, secretDirPairs = secretDirTables()
 
-// secretDirPairs anchor a segment that is a secrets directory only under a specific parent.
-// "gcloud" alone would false-positive a vendored gcloud/ directory; the credential store is
-// specifically .config/gcloud.
-var secretDirPairs = map[[2]string]string{
-	{".config", "gcloud"}: "a Google Cloud credentials directory",
+func secretDirTables() (map[string]string, map[[2]string]string) {
+	components := map[string]string{}
+	pairs := map[[2]string]string{}
+	for _, e := range alwaysblocked.Entries {
+		segs := strings.Split(strings.ToLower(strings.TrimPrefix(e.Path, "~/")), "/")
+		switch len(segs) {
+		case 1:
+			components[segs[0]] = e.What
+		case 2:
+			pairs[[2]string{segs[0], segs[1]}] = e.What
+		}
+	}
+	return components, pairs
 }
 
 var secretNameRe = regexp.MustCompile(`(?i)^(secret|secrets|credential|credentials|password|passwords|passwd|token|tokens|api[_-]?key|apikey)s?\.(json|ya?ml|toml|ini|txt|conf|cfg|env)$`)

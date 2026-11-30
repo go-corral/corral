@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/health"
 )
 
@@ -15,7 +16,7 @@ import (
 // ~-expanded, cleaned floor. These exercise the method directly (config's Load tests prove
 // the wiring end-to-end).
 func TestValidate(t *testing.T) {
-	floor := []string{"/home/u/.ssh", "/home/u/.gnupg", "/home/u/.aws"}
+	floor := alwaysblocked.For("/home/u")
 
 	for _, tc := range []struct {
 		name    string
