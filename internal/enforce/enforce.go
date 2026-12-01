@@ -9,6 +9,7 @@ import (
 	"runtime"
 
 	"github.com/go-corral/corral/internal/agents"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/policy"
@@ -114,7 +115,7 @@ func readPolicyFiles(in Inputs) policyFiles {
 // event paths resolve in. It reads no process environment and no cwd.
 func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, error) {
 	cfg := in.Config
-	alwaysRoots, err := canonicalizeAll(config.AlwaysBlockedExpanded(in.Home), fsys)
+	alwaysRoots, err := canonicalizeAll(alwaysblocked.For(in.Home).Dirs(), fsys)
 	if err != nil {
 		return nil, err
 	}

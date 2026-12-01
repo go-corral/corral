@@ -3,7 +3,7 @@ package enforce
 import (
 	"strings"
 
-	"github.com/go-corral/corral/internal/config"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 )
 
 // SystemNote is the terse, model-facing description of the corral environment injected
@@ -14,10 +14,14 @@ func SystemNote(goos, version, backendNotes, providerNotes string) string {
 	if goos == "darwin" {
 		silentDeny = "a masked path or a path without a grant fails with `Operation not permitted`"
 	}
+	blocked := make([]string, len(alwaysblocked.Entries))
+	for i, e := range alwaysblocked.Entries {
+		blocked[i] = e.Path
+	}
 	lines := []string{
 		"You are running inside corral " + version + ", a security sandbox. For this session:",
 		"- Writable: the working directory. Most other paths are read-only or absent.",
-		"- Always-blocked: `" + strings.Join(config.AlwaysBlockedPaths, "`, `") + "`. No setting can open them. If one of them is a symlink, its target is blocked too.",
+		"- Always-blocked: `" + strings.Join(blocked, "`, `") + "`. No setting can open them. If one of them is a symlink, its target is blocked too.",
 		"- Two layers can block you. The sandbox (`os`) gives no policy message: " + silentDeny + ". A path that is missing here can exist on the host.",
 		"- The policy hook (`hook`) checks your own tool calls. It blocks credential access, secrets, destructive commands, and edits to corral's own files. Its deny starts with `blocked by corral policy [hook:<rule>]` and names a fix. When a call ran but corral hid its output, the message starts with `output withheld by corral policy [hook:<rule>]`. It reads the text of a Bash command, but not what the started processes do. A shell probe that works does not show that a tool call is allowed.",
 		"- When something is blocked, propose a fix to the user. For a hook deny, propose the named fix. For a sandbox deny, propose a `providers.paths.ro` grant to read or a `providers.paths.rw` grant to write, unless the path is always-blocked, in the `block` list, or excluded by an AI ignore file. Never work around a block with a rename, a subprocess, or a symlink. In Claude Code, `dangerouslyDisableSandbox` removes only its own per-command sandbox, never corral's.",

@@ -179,19 +179,7 @@ The always-blocked directories remain masked.
 
 ## `providers.paths` resolves through an always-blocked path
 
-corral resolves a symlinked grant before mounting it. It refuses the grant if the
-resolved source is an always-blocked directory, lies inside one, or is a symlinked
-ancestor that would expose one under another name.
-
-Point the grant at a different path. For SSH access, enable the
-[SSH provider](providers.md#ssh) instead; it forwards the agent socket without
-exposing private keys.
-
-If the error says the symlink target **contains** an always-blocked path, grant the
-resolved target directly as the message suggests. corral can then apply the mask
-at the correct location. A normal ancestor grant remains valid: for example,
-granting a real dotfiles directory is allowed even when `~/.ssh` points into it,
-because the resolved SSH directory is masked inside the grant.
+corral checks symlinked grants before mounting them. If the grant is a symlink pointing to an always-blocked directory, lies inside one or would otherwise expose an always-blocked directory, it's refused.
 
 ## `NSCocoaErrorDomain Code=513` on macOS
 

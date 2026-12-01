@@ -17,6 +17,7 @@ import (
 	"github.com/go-corral/corral/internal/agents/claude"
 	"github.com/go-corral/corral/internal/agents/opencode"
 	"github.com/go-corral/corral/internal/agents/pi"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 
 	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/pathutil"
@@ -170,13 +171,6 @@ func buildReservedEnvNames() map[string]bool {
 		m[n] = true
 	}
 	return m
-}
-
-// AlwaysBlockedPaths are blocked regardless of config. Config can only add to
-// this set, never remove from it, so a config typo cannot unblock a secret
-// directory. An entry must meet the criterion in docs/explanation/threat-model.md.
-var AlwaysBlockedPaths = []string{
-	"~/.ssh", "~/.gnupg", "~/.aws", "~/.kube", "~/.config/gcloud", "~/.azure",
 }
 
 const defaultsYAML = `
@@ -455,10 +449,7 @@ func (c *Config) Validate(home string) error {
 		return fmt.Errorf("agent: %q is not a supported agent (%s)", c.Agent, strings.Join(agents.Known(), "|"))
 	}
 
-	floor := make([]string, len(AlwaysBlockedPaths))
-	for i, f := range AlwaysBlockedPaths {
-		floor[i] = filepath.Clean(expandTilde(f, home))
-	}
+	floor := alwaysblocked.For(home)
 
 	if err := c.Providers.Block.Validate(floor); err != nil {
 		return err
@@ -539,38 +530,7 @@ func (c *Config) ConfigBlockedFiles(home string) []string {
 // EffectiveBlockedPaths returns every path the policy denies: always-blocked,
 // blocked dirs, and blocked files, for diagnostics.
 func (c *Config) EffectiveBlockedPaths(home string) []string {
-	return expandDedup(home, AlwaysBlockedPaths, c.Providers.Block.Directories, c.Providers.Block.Files)
-}
-
-// AlwaysBlockedExpanded returns the always-blocked secret directories,
-// ~-expanded. Exposed so diagnostics can mark them distinctly from config blocks.
-func AlwaysBlockedExpanded(home string) []string {
-	out := make([]string, 0, len(AlwaysBlockedPaths))
-	for _, p := range AlwaysBlockedPaths {
-		out = append(out, expandTilde(p, home))
-	}
-	return out
-}
-
-// AlwaysBlockedMaskPaths returns the always-blocked paths for the sandbox FS
-// mask: the ~-expanded set plus the resolved real path of any entry that is
-// itself a host symlink. A dotfiles-managed ~/.ssh (-> ~/dotfiles/ssh) masked at
-// its lexical name only would be re-exposed under its real name by an unrelated
-// grant. When no entry is a symlink the resolved form dedups away, leaving the
-// emitted argv/profile unchanged.
-func AlwaysBlockedMaskPaths(home string) []string {
-	floor := AlwaysBlockedExpanded(home)
-	out := make([]string, 0, len(floor))
-	seen := make(map[string]bool, len(floor))
-	for _, p := range floor {
-		for _, q := range []string{p, pathutil.Resolve(p)} {
-			if !seen[q] {
-				seen[q] = true
-				out = append(out, q)
-			}
-		}
-	}
-	return out
+	return expandDedup(home, alwaysblocked.For(home).Dirs(), c.Providers.Block.Directories, c.Providers.Block.Files)
 }
 
 func (c *Config) expandPaths(home string) {

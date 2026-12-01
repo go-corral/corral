@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/cli/report"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/health"
@@ -135,7 +136,7 @@ func writeValidate(w io.Writer, c report.Style, v validateInput) {
 		rollup = append(rollup, report.Row{Label: "read-only", Value: pathsValue(c, ro, v.home)})
 	}
 	floor := map[string]bool{}
-	for _, p := range config.AlwaysBlockedExpanded(v.home) {
+	for _, p := range alwaysblocked.For(v.home).Dirs() {
 		floor[p] = true
 	}
 	blocked := cfg.EffectiveBlockedPaths(v.home)
@@ -322,11 +323,11 @@ func validateWarnings(cfg *config.Config, home string, env map[string]string) []
 // resolvedFloorExtras returns filesystem masks absent from the lexical always-blocked set.
 func resolvedFloorExtras(home string) []string {
 	lexical := make(map[string]bool)
-	for _, p := range config.AlwaysBlockedExpanded(home) {
+	for _, p := range alwaysblocked.For(home).Dirs() {
 		lexical[p] = true
 	}
 	var out []string
-	for _, p := range config.AlwaysBlockedMaskPaths(home) {
+	for _, p := range alwaysblocked.For(home).MaskPaths() {
 		if !lexical[p] {
 			out = append(out, p)
 		}

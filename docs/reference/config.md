@@ -305,6 +305,8 @@ A grant may not re-expose an [always-blocked path](../explanation/threat-model.m
   rejected. For example: `providers.paths: "~/sshlink" resolves to "~/.ssh", which is
 inside the always-blocked path`. corral checks the resolved directory because that is
   what the sandbox mounts under the symlink's name.
+- The real target of a symlinked always-blocked directory, and anything under it, is rejected. If `~/.gnupg` points to `~/dotfiles/gnupg`, granting `~/dotfiles/gnupg` or `~/dotfiles/gnupg/keys` fails.
+- A grant that does not exist yet is checked through its existing ancestors. If `~/logs` points to `~/.ssh`, granting `~/logs/new` is rejected. A path whose resolution fails for a reason other than a denied permission, such as a symlink loop, is rejected with the resolution error. A path behind a directory that corral cannot read is checked by its name only.
 - An ancestor, including `~`, remains valid because corral masks the always-blocked path
   again inside the mount. This also covers an always-blocked directory that is itself a
   symlink. If `~/.ssh` points to `~/dotfiles/ssh`, granting `~/dotfiles` is valid and

@@ -2,7 +2,9 @@
 package pathutil
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 )
@@ -53,4 +55,31 @@ func RequireAbs(field, p string) error {
 		return fmt.Errorf("%s: %q must be an absolute or ~-prefixed path", field, p)
 	}
 	return nil
+}
+
+// ResolveExistingPrefix resolves p with eval, which has the semantics of filepath.EvalSymlinks.
+// It resolves the deepest ancestor of p that exists and appends the missing tail, cleaned but
+// not resolved. Any eval error other than "does not exist" is returned.
+func ResolveExistingPrefix(eval func(string) (string, error), p string) (string, error) {
+	var tail []string // path components, deepest first
+	cur := p
+	for {
+		resolved, err := eval(cur)
+		if err == nil {
+			out := resolved
+			for i := len(tail) - 1; i >= 0; i-- {
+				out = filepath.Join(out, tail[i])
+			}
+			return out, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf("canonicalize %q: %w", p, err)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", fmt.Errorf("canonicalize %q: no existing ancestor", p)
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
 }

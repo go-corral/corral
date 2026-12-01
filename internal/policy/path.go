@@ -65,7 +65,7 @@ func CanonicalizeIn(fsys FS, p, cwd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return resolveExistingPrefix(fsys, abs)
+	return pathutil.ResolveExistingPrefix(fsys.EvalSymlinks, abs)
 }
 
 // CanonicalizeRoot is Canonicalize for trusted, statically-configured deny roots (the
@@ -86,7 +86,7 @@ func CanonicalizeRootIn(fsys FS, p, cwd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	canon, err := resolveExistingPrefix(fsys, abs)
+	canon, err := pathutil.ResolveExistingPrefix(fsys.EvalSymlinks, abs)
 	if err == nil {
 		return canon, nil
 	}
@@ -107,30 +107,6 @@ func lexicalAbs(p, cwd string) (string, error) {
 		p = filepath.Join(cwd, p)
 	}
 	return filepath.Clean(p), nil
-}
-
-func resolveExistingPrefix(fsys FS, p string) (string, error) {
-	var tail []string // path components, deepest first
-	cur := p
-	for {
-		resolved, err := fsys.EvalSymlinks(cur)
-		if err == nil {
-			out := resolved
-			for i := len(tail) - 1; i >= 0; i-- {
-				out = filepath.Join(out, tail[i])
-			}
-			return out, nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("canonicalize %q: %w", p, err)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return "", fmt.Errorf("canonicalize %q: no existing ancestor", p)
-		}
-		tail = append(tail, filepath.Base(cur))
-		cur = parent
-	}
 }
 
 // logicalSysPath maps the macOS firmlink-resolved system roots /private/etc, /private/var and

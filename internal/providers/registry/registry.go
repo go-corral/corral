@@ -76,10 +76,10 @@ var registry = []Registration{
 		Optional: func(c *config.Config) bool { return c.Providers.SSH.Optional },
 		Grants:   func(c *config.Config) string { return c.Providers.SSH.Grants() },
 		Build: func(c *config.Config, d Deps) providers.Provider {
-			return ssh.New(d.Home, d.Host["SSH_AUTH_SOCK"], config.AlwaysBlockedExpanded(d.Home))
+			return ssh.New(d.Home, d.Host["SSH_AUTH_SOCK"])
 		},
 		Probe: func(d Deps) providers.Provider {
-			return ssh.New(d.Home, d.Host["SSH_AUTH_SOCK"], config.AlwaysBlockedExpanded(d.Home))
+			return ssh.New(d.Home, d.Host["SSH_AUTH_SOCK"])
 		},
 	},
 	{

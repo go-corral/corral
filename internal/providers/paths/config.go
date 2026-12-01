@@ -3,6 +3,7 @@ package paths
 import (
 	"fmt"
 
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/health"
 	"github.com/go-corral/corral/internal/pathutil"
 )
@@ -15,9 +16,9 @@ type Config struct {
 }
 
 // Validate checks providers.paths: every entry must be an absolute (or ~-prefixed)
-// path and must not re-expose an always-blocked secret directory. floor arrives
+// path and must not re-expose an always-blocked secret directory. Grants arrive
 // ~-expanded and cleaned.
-func (c Config) Validate(floor []string) error {
+func (c Config) Validate(floor alwaysblocked.Set) error {
 	for _, p := range c.RW {
 		if err := pathutil.RequireAbs("providers.paths.rw", p); err != nil {
 			return err
@@ -32,14 +33,16 @@ func (c Config) Validate(floor []string) error {
 	// A path grant must not re-expose an always-blocked secret directory. Granting
 	// an ancestor is fine because the always-blocked path is re-masked. This check
 	// is lexical; the symlink-resolving half lives in ValidateResolved.
-	for _, floorDir := range floor {
-		for _, m := range append(append([]string{}, c.RW...), c.RO...) {
-			if pathutil.AtOrUnder(m, floorDir) {
-				return fmt.Errorf("providers.paths: %q overlaps the always-blocked path %q and cannot be granted", m, floorDir)
-			}
+	for _, m := range append(append([]string{}, c.RW...), c.RO...) {
+		if o := floor.Lexical(m); o.Kind == alwaysblocked.Inside {
+			return overlapErr(m, o.Dir)
 		}
 	}
 	return nil
+}
+
+func overlapErr(grant, dir string) error {
+	return fmt.Errorf("providers.paths: %q overlaps the always-blocked path %q and cannot be granted", grant, dir)
 }
 
 // Warnings returns the advisory lints for providers.paths. A read-only entry at
@@ -58,31 +61,32 @@ func (c Config) Warnings() []health.Check {
 	return w
 }
 
-// ValidateResolved is the launcher-only, symlink-resolving half of the
-// always-blocked overlap guard. It is deliberately not part of Validate: it
-// reads host state, and Validate runs inside the hook on every tool call — that
-// path must stay fast. Callers run this in addition to Validate, never instead
-// of it. floor arrives ~-expanded and cleaned.
-func (c Config) ValidateResolved(floor []string) error {
-	resolvedFloor := make([]string, len(floor))
-	for i, f := range floor {
-		resolvedFloor[i] = pathutil.Resolve(f)
-	}
+// ValidateResolved refuses a grant that overlaps an always-blocked directory by name or after
+// symlink resolution: a grant that resolves to or into one, or through a symlink to a directory
+// that contains one. A grant that does not exist yet is checked through its existing ancestors.
+// It reads host state, so only the launcher runs it, in addition to Validate. Grants arrive
+// ~-expanded and cleaned.
+func (c Config) ValidateResolved(floor alwaysblocked.Set) error {
 	for _, m := range append(append([]string{}, c.RW...), c.RO...) {
-		real := pathutil.Resolve(m)
-		if real == m {
-			continue // no symlink in play: Validate's lexical check already covered it
+		o, err := floor.Resolved(m)
+		if err != nil {
+			return fmt.Errorf("providers.paths: %q: %w", m, err)
 		}
-		for i, floorDir := range floor {
-			switch {
-			case real == resolvedFloor[i]:
-				return fmt.Errorf("providers.paths: %q resolves to the always-blocked path %q and cannot be granted", m, floorDir)
-			case pathutil.AtOrUnder(real, resolvedFloor[i]):
-				return fmt.Errorf("providers.paths: %q resolves to %q, which is inside the always-blocked path %q and cannot be granted", m, real, floorDir)
-			case pathutil.Under(resolvedFloor[i], real):
-				return fmt.Errorf("providers.paths: %q is a symlink to %q, which contains the always-blocked path %q — "+
-					"the always-blocked mask cannot cover it under the link's name; grant %q directly instead", m, real, floorDir, real)
-			}
+		if o.Kind == alwaysblocked.None {
+			continue
+		}
+		switch {
+		case o.Kind == alwaysblocked.Inside:
+			return overlapErr(m, o.Dir)
+		case o.Kind == alwaysblocked.ResolvesAbove:
+			return fmt.Errorf("providers.paths: %q is a symlink to %q, which contains the always-blocked path %q — "+
+				"the always-blocked mask cannot cover it under the link's name; grant %q directly instead", m, o.Real, o.Dir, o.Real)
+		case o.Real == m:
+			return fmt.Errorf("providers.paths: %q is at or inside the symlink target of the always-blocked path %q and cannot be granted", m, o.Dir)
+		case o.Kind == alwaysblocked.ResolvesTo:
+			return fmt.Errorf("providers.paths: %q resolves to the always-blocked path %q and cannot be granted", m, o.Dir)
+		default:
+			return fmt.Errorf("providers.paths: %q resolves to %q, which is inside the always-blocked path %q and cannot be granted", m, o.Real, o.Dir)
 		}
 	}
 	return nil
