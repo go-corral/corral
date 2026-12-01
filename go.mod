@@ -5,9 +5,9 @@ go 1.27.0
 require (
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.48.0
-	k8s.io/api v0.37.2
-	k8s.io/apimachinery v0.37.2
-	k8s.io/client-go v0.37.2
+	k8s.io/api v0.37.3
+	k8s.io/apimachinery v0.37.3
+	k8s.io/client-go v0.37.3
 	mvdan.cc/sh/v3 v3.14.1
 )
 
