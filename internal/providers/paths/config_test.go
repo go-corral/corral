@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/health"
 )
 
@@ -14,7 +15,7 @@ import (
 // ~-expanded, cleaned floor. Overlap is prefix-safe (a sibling like ~/.ssh-backup is not
 // under ~/.ssh). These exercise the method directly (config's Load tests prove the wiring).
 func TestValidate(t *testing.T) {
-	floor := []string{"/home/u/.ssh", "/home/u/.gnupg", "/home/u/.aws"}
+	floor := alwaysblocked.For("/home/u")
 
 	for _, tc := range []struct {
 		name    string
@@ -99,8 +100,9 @@ func TestValidateResolved(t *testing.T) {
 	mustSymlink(t, home, filepath.Join(home, "homelink"))                  // -> ~ (contains the floor)
 	mustSymlink(t, filepath.Join(home, "work"), filepath.Join(home, "ok")) // -> ~/work (unrelated)
 	mustSymlink(t, filepath.Join(home, "dotfiles"), filepath.Join(home, "dotlink"))
+	mustSymlink(t, filepath.Join(home, "loop"), filepath.Join(home, "loop")) // -> itself
 
-	floor := []string{sshDir, filepath.Join(home, ".gnupg"), filepath.Join(home, ".aws")}
+	floor := alwaysblocked.For(home)
 	p := func(rel string) string { return filepath.Join(home, rel) }
 
 	for _, tc := range []struct {
@@ -117,7 +119,13 @@ func TestValidateResolved(t *testing.T) {
 		// Same, via a symlinked floor dir: the grant reaches ~/dotfiles, which holds the
 		// real ~/.gnupg. Only refused because the grant is a symlink.
 		{"rw symlink to a symlinked floor's parent", Config{RW: []string{p("dotlink")}}, "contains the always-blocked path"},
-		// Must stay legal: the mask covers these (AlwaysBlockedMaskPaths masks the resolved path).
+		// A symlinked floor dir: the grant is its real target, which no mask covers under that name.
+		{"rw real target of a symlinked floor", Config{RW: []string{p("dotfiles/gnupg")}}, "is at or inside the symlink target of the always-blocked path"},
+		{"rw under the real target of a symlinked floor", Config{RW: []string{p("dotfiles/gnupg/keys")}}, "is at or inside the symlink target of the always-blocked path"},
+		// A grant that does not exist yet is checked through its existing ancestors.
+		{"rw missing path behind a symlink at floor", Config{RW: []string{p("abslink/not-created-yet")}}, "is inside the always-blocked path"},
+		{"rw path through a symlink loop", Config{RW: []string{p("loop/x")}}, "canonicalize"},
+		// Must stay legal: the sandbox mask covers the always-blocked path and its resolved path.
 		{"plain ancestor grant", Config{RW: []string{home}}, ""},
 		{"plain grant of a symlinked floor's parent", Config{RW: []string{p("dotfiles")}}, ""},
 		{"symlink to an unrelated dir", Config{RW: []string{p("ok")}}, ""},

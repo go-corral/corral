@@ -17,6 +17,7 @@ import (
 	"github.com/go-corral/corral/internal/agents/claude"
 	"github.com/go-corral/corral/internal/agents/opencode"
 	"github.com/go-corral/corral/internal/agents/pi"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 
 	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/pathutil"
@@ -31,6 +32,7 @@ import (
 	"github.com/go-corral/corral/internal/providers/notes"
 	"github.com/go-corral/corral/internal/providers/paths"
 	"github.com/go-corral/corral/internal/providers/ssh"
+	"github.com/go-corral/corral/internal/sandbox"
 	"github.com/go-corral/corral/internal/sandbox/bwrap"
 	"github.com/go-corral/corral/internal/sandbox/seatbelt"
 	"github.com/go-corral/corral/internal/selfupdate"
@@ -81,11 +83,7 @@ func (c *Config) EffectiveAgent() string {
 }
 
 func (c *Config) agent() agents.Agent {
-	if a, ok := agents.Lookup(c.EffectiveAgent()); ok {
-		return a
-	}
-	a, _ := agents.Lookup(agents.Default)
-	return a
+	return agents.LookupOrDefault(c.EffectiveAgent())
 }
 
 func (c *Config) agentConfig() agents.AgentConfig {
@@ -162,42 +160,17 @@ type SecretScan struct {
 	SkipPaths        []string `yaml:"skipPaths"`
 }
 
-// coreReservedEnvNames are the env vars corral's own machinery controls. env.set
-// may not name them, so a config typo can never unset the sandbox marker, retarget
-// the pinned global-config path, profiles, audit-log path, sidecar socket or agent id.
-// CORRAL_DISABLE_HOOKS is reserved so a repo-shipped .corral.yml can't plant an
-// enforcement-off value. CORRAL_PRESENCE_ACK is deliberately not reserved: it
-// only silences a warning, so there is nothing to forge.
-var coreReservedEnvNames = []string{
-	"CORRAL_SANDBOX",
-	"CORRAL_GLOBAL_CONFIG",
-	"CORRAL_PROFILES",
-	"CORRAL_AUDIT_PATH",
-	"CORRAL_SIDECAR_SOCKET",
-	"CORRAL_AGENT",
-	"CORRAL_PROVIDER_NOTES",
-	"CORRAL_BACKEND_NOTES",
-	"CORRAL_DISABLE_HOOKS",
-}
-
 var reservedEnvNames = buildReservedEnvNames()
 
 func buildReservedEnvNames() map[string]bool {
-	m := make(map[string]bool, len(coreReservedEnvNames))
-	for _, n := range coreReservedEnvNames {
+	m := make(map[string]bool, len(sandbox.ReservedEnvNames))
+	for _, n := range sandbox.ReservedEnvNames {
 		m[n] = true
 	}
 	for _, n := range agents.AllReservedEnv() {
 		m[n] = true
 	}
 	return m
-}
-
-// AlwaysBlockedPaths are blocked regardless of config. Config can only add to
-// this set, never remove from it, so a config typo cannot unblock a secret
-// directory. An entry must meet the criterion in docs/explanation/threat-model.md.
-var AlwaysBlockedPaths = []string{
-	"~/.ssh", "~/.gnupg", "~/.aws", "~/.kube", "~/.config/gcloud", "~/.azure",
 }
 
 const defaultsYAML = `
@@ -476,10 +449,7 @@ func (c *Config) Validate(home string) error {
 		return fmt.Errorf("agent: %q is not a supported agent (%s)", c.Agent, strings.Join(agents.Known(), "|"))
 	}
 
-	floor := make([]string, len(AlwaysBlockedPaths))
-	for i, f := range AlwaysBlockedPaths {
-		floor[i] = filepath.Clean(expandTilde(f, home))
-	}
+	floor := alwaysblocked.For(home)
 
 	if err := c.Providers.Block.Validate(floor); err != nil {
 		return err
@@ -490,7 +460,7 @@ func (c *Config) Validate(home string) error {
 	if err := c.Providers.Paths.Validate(floor); err != nil {
 		return err
 	}
-	if err := c.Providers.Env.Validate(coreReservedEnvNames, reservedEnvNames); err != nil {
+	if err := c.Providers.Env.Validate(sandbox.ReservedEnvNames, reservedEnvNames); err != nil {
 		return err
 	}
 	if err := c.Providers.Notes.Validate(); err != nil {
@@ -560,38 +530,7 @@ func (c *Config) ConfigBlockedFiles(home string) []string {
 // EffectiveBlockedPaths returns every path the policy denies: always-blocked,
 // blocked dirs, and blocked files, for diagnostics.
 func (c *Config) EffectiveBlockedPaths(home string) []string {
-	return expandDedup(home, AlwaysBlockedPaths, c.Providers.Block.Directories, c.Providers.Block.Files)
-}
-
-// AlwaysBlockedExpanded returns the always-blocked secret directories,
-// ~-expanded. Exposed so diagnostics can mark them distinctly from config blocks.
-func AlwaysBlockedExpanded(home string) []string {
-	out := make([]string, 0, len(AlwaysBlockedPaths))
-	for _, p := range AlwaysBlockedPaths {
-		out = append(out, expandTilde(p, home))
-	}
-	return out
-}
-
-// AlwaysBlockedMaskPaths returns the always-blocked paths for the sandbox FS
-// mask: the ~-expanded set plus the resolved real path of any entry that is
-// itself a host symlink. A dotfiles-managed ~/.ssh (-> ~/dotfiles/ssh) masked at
-// its lexical name only would be re-exposed under its real name by an unrelated
-// grant. When no entry is a symlink the resolved form dedups away, leaving the
-// emitted argv/profile unchanged.
-func AlwaysBlockedMaskPaths(home string) []string {
-	floor := AlwaysBlockedExpanded(home)
-	out := make([]string, 0, len(floor))
-	seen := make(map[string]bool, len(floor))
-	for _, p := range floor {
-		for _, q := range []string{p, pathutil.Resolve(p)} {
-			if !seen[q] {
-				seen[q] = true
-				out = append(out, q)
-			}
-		}
-	}
-	return out
+	return expandDedup(home, alwaysblocked.For(home).Dirs(), c.Providers.Block.Directories, c.Providers.Block.Files)
 }
 
 func (c *Config) expandPaths(home string) {

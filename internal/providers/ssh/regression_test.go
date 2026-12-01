@@ -13,8 +13,8 @@ import (
 
 // --- SSH Regression Tests ---
 
-// A forbidden root that is itself a symlink must still be caught: resolveForbidden
-// EvalSymlinks-resolves each root, so isForbidden compares real path against real path.
+// A forbidden root that is itself a symlink must still be caught: isForbidden compares
+// the real path of the candidate against the real path of each root.
 func TestSSHResolveForbiddenSymlink(t *testing.T) {
 	home := sshHome(t)
 	sshDir := filepath.Join(home, ".ssh")
@@ -30,10 +30,10 @@ func TestSSHResolveForbiddenSymlink(t *testing.T) {
 	}
 
 	// SSH config tries to Include ../.gnupg/leak. Even though ~/.gnupg is a symlink,
-	// resolveForbidden must resolve it to its real path, so isForbidden catches it.
+	// isForbidden must resolve it to its real path to catch it.
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include ../.gnupg/leak\n")
 
-	c, err := New(home, "", []string{gnupg}).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestSSHIncludeDepthCap(t *testing.T) {
 	// The main config includes inc0.
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include "+files[0]+"\n")
 
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestSSHFileCountCap(t *testing.T) {
 	writeSSHFile(t, filepath.Join(sshDir, "config"),
 		"Include "+filepath.Join(globDir, "*_*.conf")+"\n")
 
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestSSHScannerLineCap(t *testing.T) {
 	writeSSHFile(t, filepath.Join(sshDir, "config"), cfg)
 
 	// Mint must not panic or exhaust memory.
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

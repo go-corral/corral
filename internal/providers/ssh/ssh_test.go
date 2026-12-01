@@ -44,21 +44,21 @@ func findMount(ms []sandbox.Mount, dst string) *sandbox.Mount {
 func TestSSHAvailable(t *testing.T) {
 	t.Run("nothing", func(t *testing.T) {
 		home := sshHome(t)
-		if New(home, "", nil).Available(context.Background()) {
+		if New(home, "").Available(context.Background()) {
 			t.Error("no agent, no config, no known_hosts → unavailable")
 		}
 	})
 	t.Run("live agent only", func(t *testing.T) {
 		home := sshHome(t)
 		sock := newUnixSocket(t)
-		if !New(home, sock, nil).Available(context.Background()) {
+		if !New(home, sock).Available(context.Background()) {
 			t.Error("live agent socket → available")
 		}
 	})
 	t.Run("config only", func(t *testing.T) {
 		home := sshHome(t)
 		writeSSHFile(t, filepath.Join(home, ".ssh", "config"), "Host x\n")
-		if !New(home, "", nil).Available(context.Background()) {
+		if !New(home, "").Available(context.Background()) {
 			t.Error("config present → available")
 		}
 	})
@@ -67,7 +67,7 @@ func TestSSHAvailable(t *testing.T) {
 func TestSSHMintAgentIsOverlayRWPlusEnv(t *testing.T) {
 	home := sshHome(t)
 	sock := newUnixSocket(t)
-	c, err := New(home, sock, nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, sock).Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestSSHMintBindsAgentSocketRealpath(t *testing.T) {
 	if err := os.Symlink(sock, link); err != nil {
 		t.Fatal(err)
 	}
-	c, err := New(home, link, nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, link).Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestSSHMintConfigAndKnownHostsAreReadOnlyOverlays(t *testing.T) {
 	writeSSHFile(t, cfgPath, "Host example\n  User me\n")
 	writeSSHFile(t, khPath, "example ssh-ed25519 AAAA...\n")
 
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestSSHMintFollowsIncludes(t *testing.T) {
 	extra := filepath.Join(sshDir, "config.d", "10-extra")
 	writeSSHFile(t, extra, "Host extra\n  Port 2222\n")
 
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestSSHMintExcludesForbiddenRoots(t *testing.T) {
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include ../.gnupg/leak\n")
 	writeSSHFile(t, filepath.Join(gnupg, "leak"), "secret\n")
 
-	c, err := New(home, "", []string{gnupg}).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,41 +186,37 @@ func TestSSHMintExcludesForbiddenRoots(t *testing.T) {
 	}
 }
 
-// New receives the full always-blocked set (config.AlwaysBlockedExpanded, including ~/.ssh)
-// and owns the containment policy: it must exclude its own ~/.ssh — the dir the overlay
-// legitimately re-grants files from — while the remaining roots stay forbidden. A
-// regression here would either kill the overlay entirely (~/.ssh forbidden) or side-door
-// the other secret dirs (floor dropped).
+// New forbids the always-blocked directories except its own ~/.ssh, the dir the overlay
+// legitimately re-grants files from. A regression here would either kill the overlay
+// entirely (~/.ssh forbidden) or side-door the other secret dirs.
 func TestSSHMintAlwaysBlockedExcludesOwnSSHDirOnly(t *testing.T) {
 	home := sshHome(t)
 	sshDir := filepath.Join(home, ".ssh")
 	gnupg := filepath.Join(home, ".gnupg")
-	aws := filepath.Join(home, ".aws")
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include ../.gnupg/leak\n")
 	writeSSHFile(t, filepath.Join(gnupg, "leak"), "secret\n")
 
-	floor := []string{sshDir, gnupg, aws}
-	c, err := New(home, "", floor).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var sawConfig bool
 	for _, m := range c.Mounts {
 		if strings.Contains(m.Dst, ".gnupg") || strings.Contains(m.Src, ".gnupg") {
-			t.Errorf("full-floor input must still forbid ~/.gnupg: %+v", m)
+			t.Errorf("~/.gnupg must stay forbidden: %+v", m)
 		}
 		if m.Dst == filepath.Join(sshDir, "config") {
 			sawConfig = true
 		}
 	}
 	if !sawConfig {
-		t.Errorf("~/.ssh in the floor input must NOT forbid the provider's own overlay; mounts: %+v", c.Mounts)
+		t.Errorf("~/.ssh must NOT be forbidden for the provider's own overlay; mounts: %+v", c.Mounts)
 	}
 }
 
 func TestSSHMintExcludesForbiddenRootReachedViaSymlink(t *testing.T) {
 	// The forbidden root is reached through a symlink, so its realpath differs from its
-	// lexical form — the exact shape resolveForbidden must see through, and the same code
+	// lexical form — the exact shape isForbidden must see through, and the same code
 	// path the macOS /var→/private/var firmlink exercises. Comparing against the un-resolved
 	// root would miss the resolved Include candidate and leak it into the overlay.
 	home := sshHome(t)
@@ -235,7 +231,7 @@ func TestSSHMintExcludesForbiddenRootReachedViaSymlink(t *testing.T) {
 	}
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include ../.gnupg/leak\n")
 
-	c, err := New(home, "", []string{gnupg}).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +252,7 @@ func TestSSHMintResolvesSymlinkConfigToRealpath(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +274,7 @@ func TestSSHMintSkipsNonRegularInclude(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include adir\n")
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +287,7 @@ func TestSSHMintIncludeCycleTerminates(t *testing.T) {
 	home := sshHome(t)
 	cfg := filepath.Join(home, ".ssh", "config")
 	writeSSHFile(t, cfg, "Include config\nHost self\n") // includes itself
-	c, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false)
+	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +304,7 @@ func TestSSHMintIncludeCycleTerminates(t *testing.T) {
 
 func TestSSHMintNothingFailsClosed(t *testing.T) {
 	home := sshHome(t) // .ssh exists but empty, no agent
-	if _, err := New(home, "", nil).Mint(context.Background(), spec.Session{}, false); err == nil {
+	if _, err := New(home, "").Mint(context.Background(), spec.Session{}, false); err == nil {
 		t.Fatal("Mint with no agent and no config should error")
 	}
 }

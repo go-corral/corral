@@ -3,7 +3,6 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -14,7 +13,7 @@ import (
 )
 
 // === P1: always-blocked path drift ===
-// Invariant: AlwaysBlockedPaths are always added first, then config
+// Invariant: the always-blocked set is added first, then config
 // BlockedPaths deduped. Even if config lists ~/.ssh, result contains exactly
 // one ~/.ssh entry; floor presence cannot be negated.
 
@@ -38,7 +37,7 @@ func TestAlwaysBlockedNoDuplicationWhenConfigReplicates(t *testing.T) {
 	}
 }
 
-func TestAlwaysBlockedExpandedBeforeMerge(t *testing.T) {
+func TestAlwaysBlockedAbsoluteConfigEntryDeduped(t *testing.T) {
 	home := "/home/bob"
 	// Config lists absolute path; floor is tilde. After expansion and dedup,
 	// must resolve to the same path.
@@ -105,122 +104,6 @@ func TestAlwaysBlockedAbsolutePathGrantRejected(t *testing.T) {
 	if _, _, err := loadFrom(t, home, "providers:\n  paths:\n    ro: [/home/u/.ssh/authorized_keys]\n", "", ""); err == nil ||
 		!strings.Contains(err.Error(), "always-blocked path") {
 		t.Fatalf("absolute path /home/u/.ssh/authorized_keys should be rejected, got %v", err)
-	}
-}
-
-// === P2b: the floor mask follows a symlinked floor dir ===
-// Invariant: when a floor dir is itself a host symlink (dotfiles-managed ~/.ssh), the FS
-// mask covers its real path too — otherwise an unrelated grant that reaches the target
-// re-exposes the secrets under their real name, on both backends. The hook cannot cover
-// this case (inside the sandbox the floor path is an empty tmpfs / denied, so there is no
-// symlink left to follow), which makes the mask the authoritative layer here.
-
-func TestAlwaysBlockedMaskFollowsSymlinkedDir(t *testing.T) {
-	home := t.TempDir()
-	real := filepath.Join(home, "dotfiles", "ssh")
-	if err := os.MkdirAll(real, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(real, filepath.Join(home, ".ssh")); err != nil {
-		t.Fatal(err)
-	}
-	// t.TempDir can itself sit under a symlink (macOS /var/folders), so compare resolved.
-	wantReal, err := filepath.EvalSymlinks(real)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	mask := AlwaysBlockedMaskPaths(home)
-	if !slices.Contains(mask, filepath.Join(home, ".ssh")) {
-		t.Errorf("mask must keep the lexical floor path; got %v", mask)
-	}
-	if !slices.Contains(mask, wantReal) {
-		t.Errorf("mask must also cover the symlink target %q; got %v", wantReal, mask)
-	}
-	// The floor itself is never shortened — config can only add to it.
-	for _, p := range AlwaysBlockedExpanded(home) {
-		if !slices.Contains(mask, p) {
-			t.Errorf("mask dropped floor path %q; got %v", p, mask)
-		}
-	}
-}
-
-// A floor with no symlinks must produce exactly the lexical floor: the resolved form is
-// de-duplicated away, so the generated bwrap argv / SBPL profile stays byte-identical for
-// every normal home (this is what keeps the goldens from moving).
-func TestAlwaysBlockedMaskIdenticalWhenNoSymlinks(t *testing.T) {
-	// On macOS t.TempDir() sits under /var, a firmlink to /private/var, so the mask emits both
-	// the lexical and resolved paths. Resolve the base to exercise the no-symlink case the test
-	// name promises; on Linux EvalSymlinks is a no-op.
-	home, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range []string{".ssh", ".gnupg", ".aws"} {
-		if err := os.Mkdir(filepath.Join(home, d), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got, want := AlwaysBlockedMaskPaths(home), AlwaysBlockedExpanded(home); !slices.Equal(got, want) {
-		t.Errorf("AlwaysBlockedMaskPaths = %v, want the plain floor %v", got, want)
-	}
-}
-
-// A floor dir that does not exist at all resolves to itself — no phantom entries, no
-// duplicates (this is the common case for ~/.aws on most hosts).
-func TestAlwaysBlockedMaskAbsentDirs(t *testing.T) {
-	home := t.TempDir()
-	if got, want := AlwaysBlockedMaskPaths(home), AlwaysBlockedExpanded(home); !slices.Equal(got, want) {
-		t.Errorf("AlwaysBlockedMaskPaths = %v, want the plain floor %v", got, want)
-	}
-}
-
-// === P5: always-blocked paths covered ===
-// Invariant: AlwaysBlockedExpanded(home) returns the full always-blocked set,
-// absolute and expanded — SSH, GPG, the three cloud CLIs, and kubeconfig. Pinned
-// as literals so an accidental removal from the set fails loudly here.
-
-func TestAlwaysBlockedExpansion(t *testing.T) {
-	home := "/home/alice"
-	floorPaths := AlwaysBlockedExpanded(home)
-
-	if len(floorPaths) != 6 {
-		t.Fatalf("AlwaysBlockedExpanded must return 6 paths, got %d: %v", len(floorPaths), floorPaths)
-	}
-
-	expected := []string{
-		"/home/alice/.ssh",
-		"/home/alice/.gnupg",
-		"/home/alice/.aws",
-		"/home/alice/.kube",
-		"/home/alice/.config/gcloud",
-		"/home/alice/.azure",
-	}
-	for _, exp := range expected {
-		found := false
-		for _, p := range floorPaths {
-			if p == exp {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Errorf("AlwaysBlockedExpanded missing %q: %v", exp, floorPaths)
-		}
-	}
-}
-
-func TestAlwaysBlockedAbsolute(t *testing.T) {
-	home := "/tmp/testcorral"
-	floorPaths := AlwaysBlockedExpanded(home)
-
-	for _, p := range floorPaths {
-		if !filepath.IsAbs(p) {
-			t.Errorf("AlwaysBlockedExpanded must return absolute paths, got %q", p)
-		}
-		if strings.Contains(p, "~") {
-			t.Errorf("AlwaysBlockedExpanded must expand tilde, got %q", p)
-		}
 	}
 }
 

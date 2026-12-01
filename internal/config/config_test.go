@@ -64,7 +64,7 @@ func TestLoadDefaults(t *testing.T) {
 	}
 }
 
-func TestAlwaysBlockedPathsEnforced(t *testing.T) {
+func TestAlwaysBlockedSetEnforced(t *testing.T) {
 	home := "/home/u"
 	cfg, _, err := loadFrom(t, home, "", "providers: {block: {directories: [/data/secrets]}}", "")
 	if err != nil {

@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/go-corral/corral/internal/pathutil"
+	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/providers/spec"
 	"github.com/go-corral/corral/internal/sandbox"
 )
@@ -35,53 +35,23 @@ const (
 // side-door those.
 type ssh struct {
 	home      string
-	sshDir    string   // <home>/.ssh
-	authSock  string   // resolved host SSH_AUTH_SOCK ("" = no agent)
-	forbidden []string // realpath roots a config file may never resolve into
+	sshDir    string            // <home>/.ssh
+	authSock  string            // resolved host SSH_AUTH_SOCK ("" = no agent)
+	forbidden alwaysblocked.Set // directories a config file may never resolve into
 }
 
-// New builds the ssh provider. authSock is the host SSH_AUTH_SOCK; floor is the
-// set of always-blocked secret-dir roots (config.AlwaysBlockedExpanded — already
-// absolute). The provider derives its own containment policy from it: ~/.ssh is
-// excluded (that is exactly the dir the overlay legitimately re-grants files
-// from), and a config file must never resolve into any of the remaining roots
-// (~/.gnupg, ~/.aws, ~/.kube, …) — enabling "ssh" must not side-door the other masked
-// secrets. Owning the subtraction here keeps the policy with the code it guards.
-func New(home, authSock string, floor []string) spec.Provider {
+// New builds the ssh provider. authSock is the host SSH_AUTH_SOCK. The provider forbids the
+// always-blocked directories of home except ~/.ssh, which is the directory the overlay
+// re-grants files from. A config file must never resolve into the others (~/.gnupg, ~/.aws,
+// ~/.kube, ...): enabling "ssh" must not side-door the other masked secrets.
+func New(home, authSock string) spec.Provider {
 	sshDir := filepath.Join(home, ".ssh")
-	var forbidden []string
-	for _, p := range floor {
-		if p != sshDir {
-			forbidden = append(forbidden, p)
-		}
-	}
 	return &ssh{
 		home:      home,
 		sshDir:    sshDir,
 		authSock:  strings.TrimSpace(authSock),
-		forbidden: resolveForbidden(forbidden),
+		forbidden: alwaysblocked.For(home).Without(sshDir),
 	}
-}
-
-// resolveForbidden maps each forbidden root to its EvalSymlinks realpath so
-// isForbidden compares like-for-like with the discovered candidates (which are
-// themselves EvalSymlinks-resolved in collectConfigFiles). Without this a root
-// whose realpath differs from its lexical form is never matched: on macOS
-// /var/root/.gnupg resolves to /private/var/root/.gnupg (the /var firmlink), and
-// on any OS a ~/.gnupg that is itself a symlink resolves elsewhere — either way
-// the forbidden check would silently let a config Include side-door into the
-// masked secret dir. A root that does not exist can hold no discoverable file, so
-// the cleaned lexical path is a safe (never-matching) fallback.
-func resolveForbidden(roots []string) []string {
-	out := make([]string, len(roots))
-	for i, r := range roots {
-		if real, err := filepath.EvalSymlinks(r); err == nil {
-			out[i] = real
-		} else {
-			out[i] = filepath.Clean(r)
-		}
-	}
-	return out
 }
 
 func (s *ssh) Name() string { return "ssh" }
@@ -277,13 +247,9 @@ func splitArgs(s string) []string {
 	return args
 }
 
-// isForbidden reports whether a resolved real path is at or under any
-// forbidden root.
+// isForbidden reports whether a resolved real path overlaps a forbidden directory. A path
+// that cannot be checked counts as forbidden.
 func (s *ssh) isForbidden(real string) bool {
-	for _, root := range s.forbidden {
-		if pathutil.AtOrUnderClean(real, root) {
-			return true
-		}
-	}
-	return false
+	ov, err := s.forbidden.Resolved(real)
+	return err != nil || ov.Kind != alwaysblocked.None
 }

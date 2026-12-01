@@ -3,6 +3,7 @@ package pathutil
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -125,5 +126,19 @@ func TestUnder(t *testing.T) {
 		if got := Under(tc.p, tc.dir); got != tc.want {
 			t.Errorf("Under(%q, %q) = %v, want %v", tc.p, tc.dir, got, tc.want)
 		}
+	}
+}
+
+func TestResolveExistingPrefixNoAncestor(t *testing.T) {
+	impossiblePath := "/nonexistent/very/deep/path/to/nonexistent/file"
+	canon, err := ResolveExistingPrefix(filepath.EvalSymlinks, impossiblePath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if canon == "" {
+		t.Errorf("ResolveExistingPrefix should return a canonical path, got empty string")
+	}
+	if !strings.HasPrefix(canon, "/") {
+		t.Errorf("canonical path should be absolute, got %q", canon)
 	}
 }
