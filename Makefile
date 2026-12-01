@@ -21,12 +21,21 @@ PKG      := ./...
 VERSION  ?= $(shell v=$$(git describe --tags --always --dirty 2>/dev/null || echo dev); echo "$$v" | sed 's/^v//')
 LDFLAGS  := -s -w -X main.version=$(VERSION)
 
-.PHONY: all build test test-update lint vale vale-sync vet fmt tidy clean run help
+SKILL_ZIP := $(BIN_DIR)/corral-skill.zip
+
+.PHONY: all build skill-zip test test-update lint vale vale-sync vet fmt tidy clean run help
 
 all: build
 
 build: ## Build the corral binary into ./bin
 	$(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/corral
+
+# zip follows symlinks by default, so the references/ links into docs/ become real files.
+skill-zip: ## Package the corral skill as a ZIP for upload to claude.ai
+	@mkdir -p $(BIN_DIR)
+	rm -f $(SKILL_ZIP)
+	cd plugins/corral-helper/skills && zip -qr $(CURDIR)/$(SKILL_ZIP) corral
+	@echo "wrote $(SKILL_ZIP)"
 
 test: ## Run all tests
 	$(GO) test $(PKG)
