@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-corral/corral/internal/agents"
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/cli/report"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/pathutil"
@@ -1463,7 +1464,7 @@ func TestRunServesSidecarForTheSession(t *testing.T) {
 // seedLegacyAuditLog writes a legacy default log and one rotated backup under ~/.claude.
 func seedLegacyAuditLog(t *testing.T, home string) []string {
 	t.Helper()
-	log := legacyAuditPath(filepath.Join(home, ".claude"))
+	log := audit.LegacyPath(filepath.Join(home, ".claude"))
 	files := []string{log, log + ".20260101T000000Z"}
 	writeFiles(t, map[string]string{files[0]: "{\"tool\":\"Read\"}\n", files[1]: "{\"tool\":\"Bash\"}\n"})
 	return files
@@ -1528,7 +1529,7 @@ func TestRunMovesLegacyAuditLog(t *testing.T) {
 		t.Errorf("a successful move must print no warning:\n%s", stderr)
 	}
 	mustNotExist(t, legacy...)
-	dir := filepath.Dir(defaultAuditPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude")))
+	dir := filepath.Dir(audit.DefaultPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude")))
 	mustExist(t, filepath.Join(dir, filepath.Base(legacy[0])), filepath.Join(dir, filepath.Base(legacy[1])))
 }
 

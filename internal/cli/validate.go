@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-corral/corral/internal/alwaysblocked"
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/cli/report"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/health"
@@ -54,7 +55,7 @@ func cmdValidate(args []string, version string) int {
 	if err != nil {
 		return fatalf(os.Stderr, "cannot resolve home: %v", err)
 	}
-	if err := prepareAuditDir(cfg, home, true); err != nil {
+	if err := audit.PrepareDir(cfg.Policy.Audit, home, true); err != nil {
 		return fatalf(os.Stderr, "config invalid: %v", err)
 	}
 	// Apply the launcher's resolved-path guard; lexical validation alone cannot detect a grant

@@ -150,69 +150,6 @@ func TestPinGlobalConfig(t *testing.T) {
 	}
 }
 
-// prepareAuditDir creates a custom audit-log directory and grants nothing; a dry run creates
-// nothing.
-func TestPrepareAuditDir(t *testing.T) {
-	home := t.TempDir()
-	cfg := &config.Config{}
-	dir := filepath.Join(home, "state")
-	cfg.Policy.Audit.Path = filepath.Join(dir, "audit.jsonl")
-	if err := prepareAuditDir(cfg, home, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Errorf("dry run must not create the directory, stat err: %v", err)
-	}
-
-	if err := prepareAuditDir(cfg, home, false); err != nil {
-		t.Fatal(err)
-	}
-	if len(cfg.Providers.Paths.RW) != 0 {
-		t.Errorf("the audit-log directory must not be granted, got %v", cfg.Providers.Paths.RW)
-	}
-	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
-		t.Errorf("directory must exist with mode 0700, got %v, err %v", fi, err)
-	}
-}
-
-// prepareAuditDir refuses a directory that is or contains the home directory, one under an
-// always-blocked path, and one that resolves into an always-blocked path through a symlinked
-// ancestor, without creating it.
-func TestPrepareAuditDirRefuses(t *testing.T) {
-	home := t.TempDir()
-	if err := os.Mkdir(filepath.Join(home, ".ssh"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(home, ".ssh"), filepath.Join(home, "logs")); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []string{
-		filepath.Join(home, "audit.jsonl"),
-		"/audit.jsonl",
-		filepath.Join(home, ".ssh", "audit.jsonl"),
-		filepath.Join(home, "logs", "sub", "audit.jsonl"),
-	} {
-		cfg := &config.Config{}
-		cfg.Policy.Audit.Path = p
-		if err := prepareAuditDir(cfg, home, false); err == nil {
-			t.Errorf("%s: want refusal", p)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(home, ".ssh", "sub")); !os.IsNotExist(err) {
-		t.Errorf("a refused directory must not be created, stat err: %v", err)
-	}
-
-	// A symlink to the home directory resolves to a directory that contains always-blocked paths.
-	if err := os.Symlink(home, filepath.Join(home, "home-link")); err != nil {
-		t.Fatal(err)
-	}
-	cfg := &config.Config{}
-	cfg.Policy.Audit.Path = filepath.Join(home, "home-link", "audit.jsonl")
-	if err := prepareAuditDir(cfg, home, false); err == nil || !strings.Contains(err.Error(), "contains the always-blocked path") {
-		t.Errorf("a symlink to the home directory: want a refusal naming the always-blocked path, got %v", err)
-	}
-}
-
 // The sections apply in the order block, aiignore, paths, env, notes. Masks merge
 // append-unique, path grants become same-path optional mounts that may repeat a baseline
 // target, and an env.set entry that changes an existing value warns in declaration order.

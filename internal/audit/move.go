@@ -24,12 +24,12 @@ func MoveLegacy(from, to string) []error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return []error{err}
 	}
-	releaseTo, err := flockFile(to + ".lock")
+	releaseTo, err := flockFile(LockPath(to))
 	if err != nil {
 		return []error{err}
 	}
 	defer releaseTo()
-	releaseFrom, err := flockFile(from + ".lock")
+	releaseFrom, err := flockFile(LockPath(from))
 	if err != nil {
 		return []error{err}
 	}

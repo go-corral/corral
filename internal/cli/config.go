@@ -3,14 +3,12 @@ package cli
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/go-corral/corral/internal/agents"
 	"github.com/go-corral/corral/internal/alwaysblocked"
 	"github.com/go-corral/corral/internal/config"
-	"github.com/go-corral/corral/internal/pathutil"
 	"github.com/go-corral/corral/internal/providers"
 	"github.com/go-corral/corral/internal/providers/aiignore"
 	"github.com/go-corral/corral/internal/providers/block"
@@ -140,43 +138,6 @@ func appendUnique(dst, add []string) []string {
 		}
 	}
 	return dst
-}
-
-// prepareAuditDir checks and creates the directory of a custom policy.audit.path on the host.
-// The self-protect gate guards the log's directory, so a directory that is or contains the
-// home directory is refused.
-func prepareAuditDir(cfg *config.Config, home string, dryRun bool) error {
-	p := cfg.Policy.Audit.Path
-	if p == "" {
-		return nil
-	}
-	dir := filepath.Dir(p)
-	if pathutil.AtOrUnderClean(home, dir) {
-		return fmt.Errorf("policy.audit.path %q: directory %q is or contains the home directory; use a dedicated directory", p, dir)
-	}
-	// Check where MkdirAll would create it: behind a symlinked ancestor, that can be an
-	// always-blocked path.
-	ov, err := alwaysblocked.For(home).Resolved(dir)
-	if err != nil {
-		return fmt.Errorf("policy.audit.path %q: %w", p, err)
-	}
-	switch ov.Kind {
-	case alwaysblocked.Inside:
-		return fmt.Errorf("policy.audit.path %q: directory %q overlaps the always-blocked path %q", p, dir, ov.Dir)
-	case alwaysblocked.ResolvesTo, alwaysblocked.ResolvesInside:
-		return fmt.Errorf("policy.audit.path %q: directory %q resolves into the always-blocked path %q", p, dir, ov.Dir)
-	case alwaysblocked.ResolvesAbove:
-		// The self-protect gate guards the resolved directory, so its target must not contain an
-		// always-blocked path.
-		return fmt.Errorf("policy.audit.path %q: directory %q resolves to %q, which contains the always-blocked path %q", p, dir, ov.Real, ov.Dir)
-	}
-	if dryRun {
-		return nil
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("policy.audit.path %q: %w", p, err)
-	}
-	return nil
 }
 
 // specParams maps a loaded config to sandbox.DefaultParams. config is the single source

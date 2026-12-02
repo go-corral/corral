@@ -11,10 +11,8 @@ import (
 	"strings"
 
 	"github.com/go-corral/corral/internal/audit"
-	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/enforce"
 	"github.com/go-corral/corral/internal/policy"
-	"github.com/go-corral/corral/internal/providers/home"
 	"github.com/go-corral/corral/internal/sandbox"
 	"github.com/go-corral/corral/internal/sidecar"
 	"github.com/go-corral/corral/internal/trust"
@@ -269,7 +267,7 @@ func localEngineInputs() (enforce.Inputs, error) {
 		return enforce.Inputs{}, err
 	}
 	wd, _ := os.Getwd()
-	auditPath := effectiveAuditPath(cfg, trust.StateDir(home, env["XDG_STATE_HOME"]), cfg.AgentConfigDir(home, env))
+	auditPath := audit.SessionPath(env[sandbox.AuditPathEnvVar], cfg.Policy.Audit, trust.StateDir(home, env["XDG_STATE_HOME"]), cfg.AgentConfigDir(home, env))
 	return enforce.Inputs{Config: cfg, Home: home, Env: env, WorkDir: wd, AuditPath: auditPath, Version: hookVersion}, nil
 }
 
@@ -288,36 +286,4 @@ func evaluate(req sidecar.Request, payload []byte) sidecar.Response {
 		return sidecar.Response{Error: err.Error()}
 	}
 	return enforce.Evaluate(in, req, payload)
-}
-
-// effectiveAuditPath returns the resolved audit-log path: the launcher's pin
-// (CORRAL_AUDIT_PATH) when set, else the configured path. Shared by the auditor (writes)
-// and the self-protect gate (guards), so they never diverge.
-func effectiveAuditPath(cfg *config.Config, stateDir, configDir string) string {
-	if p := os.Getenv(sandbox.AuditPathEnvVar); p != "" {
-		return p
-	}
-	return configuredAuditPath(cfg, stateDir, configDir)
-}
-
-// configuredAuditPath returns the audit path from config alone: policy.audit.path or the
-// default. The launcher resolves with this half — a nested launch must resolve from its own
-// config, not inherit the enclosing sandbox's pin.
-func configuredAuditPath(cfg *config.Config, stateDir, configDir string) string {
-	if p := cfg.Policy.Audit.Path; p != "" {
-		return p
-	}
-	return defaultAuditPath(stateDir, configDir)
-}
-
-// defaultAuditPath is the default audit log of the agent config dir configDir, in a state
-// directory the sandbox does not mount. configDir is uncanonicalized, as for the private home,
-// so the launcher and a bare session with the same inputs resolve the same file.
-func defaultAuditPath(stateDir, configDir string) string {
-	return filepath.Join(stateDir, "corral", "audit", home.ConfigDirKey(configDir), "corral-audit.jsonl")
-}
-
-// legacyAuditPath is the former default audit log, inside the agent config dir.
-func legacyAuditPath(configDir string) string {
-	return filepath.Join(configDir, "corral-audit.jsonl")
 }

@@ -231,7 +231,7 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 	if !f.dryRun && !checkRepoConfigTrust(sources, collectHookExecs(cfg, projectSrc), kubes, f.yes, os.Stdin, os.Stderr, c) {
 		return nil, 1
 	}
-	if err := prepareAuditDir(cfg, f.home, f.dryRun); err != nil {
+	if err := audit.PrepareDir(cfg.Policy.Audit, f.home, f.dryRun); err != nil {
 		return nil, fatalf(os.Stderr, "config invalid: %v", err)
 	}
 	// Always-blocked guard, symlink-resolving half. Runs after the trust gate, before consumption.
@@ -262,10 +262,10 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 	if len(applied) > 0 {
 		spec.SetEnv[sandbox.ProfilesEnvVar] = strings.Join(applied, ",")
 	}
-	// Pin the audit-log path so the sidecar and commands inside the sandbox do not resolve it
-	// against the private home.
+	// Pin the audit-log path so commands inside the sandbox do not resolve it against the
+	// private home.
 	agentConfigDir := cfg.AgentConfigDir(f.home, host)
-	auditPath := configuredAuditPath(cfg, trust.StateDir(f.home, host["XDG_STATE_HOME"]), agentConfigDir)
+	auditPath := audit.Path(cfg.Policy.Audit, trust.StateDir(f.home, host["XDG_STATE_HOME"]), agentConfigDir)
 	spec.SetEnv[sandbox.AuditPathEnvVar] = auditPath
 
 	// Activate the agent's in-process policy extension, if it ships one.
@@ -514,7 +514,7 @@ func launch(p *launchPlan) int {
 
 	// Move the selected agent's legacy default log before the sidecar writes the new one.
 	if p.cfg.Policy.Audit.Path == "" {
-		for _, err := range audit.MoveLegacy(legacyAuditPath(p.agentConfigDir), p.auditPath) {
+		for _, err := range audit.MoveLegacy(audit.LegacyPath(p.agentConfigDir), p.auditPath) {
 			p.c.Message(os.Stderr, report.Attention, fmt.Sprintf("legacy audit log not moved: %v; move the file into %s or delete it by hand",
 				err, filepath.Dir(p.auditPath)))
 		}
@@ -530,7 +530,7 @@ func launch(p *launchPlan) int {
 		Home:      p.spec.SetEnv["HOME"],
 		Env:       maps.Clone(p.spec.SetEnv),
 		WorkDir:   p.spec.WorkDir,
-		AuditPath: p.spec.SetEnv[sandbox.AuditPathEnvVar],
+		AuditPath: p.auditPath,
 		Version:   hookVersion,
 	})
 	if err != nil {
