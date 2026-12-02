@@ -281,7 +281,7 @@ func collectAuditFootprint(cfg *config.Config, home string, host map[string]stri
 		}
 		seen[path] = true
 		// Backups and the lock file can outlive the live log.
-		af := auditFootprint{Path: path, Source: source, Lock: path + ".lock", Backups: audit.Backups(path)}
+		af := auditFootprint{Path: path, Source: source, Lock: audit.LockPath(path), Backups: audit.Backups(path)}
 		if info, err := os.Stat(path); err == nil {
 			af.Exists, af.Size = true, info.Size()
 		}
@@ -300,14 +300,13 @@ func collectAuditFootprint(cfg *config.Config, home string, host map[string]stri
 			continue
 		}
 		configDir := a.ConfigDir(home, host)
-		add(defaultAuditPath(stateDir, configDir), name+" default")
-		add(legacyAuditPath(configDir), name+" legacy default")
+		add(audit.DefaultPath(stateDir, configDir), name+" default")
+		add(audit.LegacyPath(configDir), name+" legacy default")
 	}
 	// The audit directory is corral's, so a log keyed by a config dir that is no longer set is
-	// corral's too. The glob also finds a key directory that holds only backups or the lock file.
-	others, _ := filepath.Glob(filepath.Join(stateDir, "corral", "audit", "*", "corral-audit.jsonl*"))
-	for _, p := range others {
-		add(filepath.Join(filepath.Dir(p), "corral-audit.jsonl"), "other agent config dir")
+	// corral's too.
+	for _, p := range audit.Logs(stateDir) {
+		add(p, "other agent config dir")
 	}
 	return out
 }

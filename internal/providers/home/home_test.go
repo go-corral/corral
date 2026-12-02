@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/pathutil"
 	"github.com/go-corral/corral/internal/providers/spec"
 	"github.com/go-corral/corral/internal/sandbox"
 )
@@ -110,7 +111,7 @@ func TestDefaultPathHashIsPinned(t *testing.T) {
 func TestConfigDirKeyMatchesDefaultPath(t *testing.T) {
 	const realHome = "/home/u"
 	for _, dir := range []string{filepath.Join(realHome, ".claude"), filepath.Join(realHome, ".pi", ".")} {
-		if got, want := "home-"+ConfigDirKey(dir), filepath.Base(DefaultPath(realHome, dir)); got != want {
+		if got, want := "home-"+pathutil.ConfigDirKey(dir), filepath.Base(DefaultPath(realHome, dir)); got != want {
 			t.Errorf("ConfigDirKey(%q): got %q, want %q", dir, got, want)
 		}
 	}

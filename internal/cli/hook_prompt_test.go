@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
@@ -272,7 +273,7 @@ func TestHooksDisabledBlocksNothingAndAuditsOnce(t *testing.T) {
 	}
 
 	// Exactly one "hooks-disabled" audit line for all of those invocations.
-	data, err := os.ReadFile(defaultAuditPath(filepath.Join(dir, ".local", "state"), dir))
+	data, err := os.ReadFile(audit.DefaultPath(filepath.Join(dir, ".local", "state"), dir))
 	if err != nil {
 		t.Fatal(err)
 	}

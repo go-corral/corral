@@ -101,7 +101,7 @@ func (l *Logger) Log(r Record) error {
 func (l *Logger) appendLocked(line []byte) (pendingGzip string, err error) {
 	// O_NOFOLLOW: the audit dir is writable by the sandboxed agent, so refuse to follow a
 	// symlink planted at the log/lock path.
-	lock, err := os.OpenFile(l.path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	lock, err := os.OpenFile(LockPath(l.path), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return "", err
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/config"
 	"github.com/go-corral/corral/internal/enforce"
 	"github.com/go-corral/corral/internal/policy"
@@ -141,7 +142,7 @@ func TestEvaluateBareSessionBlocksConfiguredPath(t *testing.T) {
 	if resp.Error != "" || resp.Code != policy.ExitBlock {
 		t.Fatalf("got %+v, want a deny", resp)
 	}
-	data, err := os.ReadFile(defaultAuditPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude")))
+	data, err := os.ReadFile(audit.DefaultPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude")))
 	if err != nil || !strings.Contains(string(data), `"rule":"blocked-path"`) {
 		t.Errorf("audit record missing (err %v):\n%s", err, data)
 	}

@@ -2,12 +2,21 @@
 package pathutil
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
 )
+
+// ConfigDirKey keys corral's per-agent-config-dir state, the private home and the audit log:
+// the first 4 bytes of the SHA-256 of the cleaned, uncanonicalized dir, in hex.
+func ConfigDirKey(agentConfigDir string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(agentConfigDir)))
+	return hex.EncodeToString(sum[:4])
+}
 
 func nestedUnder(p, dir string) bool {
 	return len(p) > len(dir) &&

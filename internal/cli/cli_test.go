@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/policy"
 	"github.com/go-corral/corral/internal/sandbox"
 )
@@ -199,7 +200,7 @@ func TestCmdHookWritesAuditLog(t *testing.T) {
 		t.Fatalf("ls should allow: %d", code)
 	}
 
-	data, err := os.ReadFile(defaultAuditPath(filepath.Join(home, ".local", "state"), cfgDir))
+	data, err := os.ReadFile(audit.DefaultPath(filepath.Join(home, ".local", "state"), cfgDir))
 	if err != nil {
 		t.Fatalf("audit log not written: %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/go-corral/corral/internal/agents"
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/cli/report"
 	"github.com/go-corral/corral/internal/trust"
 )
@@ -80,10 +81,10 @@ func seedUninstallFootprint(t *testing.T, home string) seededFootprint {
 	s.HomeKeyed = filepath.Join(s.CacheDir, "home-abcd1234")
 	s.Kube = filepath.Join(s.CacheDir, "kube", "config-x")
 	s.UpdateFile = filepath.Join(s.CacheDir, "update-check.json")
-	s.AuditLog = defaultAuditPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
+	s.AuditLog = audit.DefaultPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
 	s.AuditOld = s.AuditLog + ".20260101T000000Z"
 	s.AuditLock = s.AuditLog + ".lock"
-	s.AuditLegacy = legacyAuditPath(filepath.Join(home, ".claude"))
+	s.AuditLegacy = audit.LegacyPath(filepath.Join(home, ".claude"))
 	s.AuditLegacyOld = s.AuditLegacy + ".20250101T000000Z"
 
 	mkdirs(t, filepath.Join(s.Home, "state"), s.HomeKeyed, filepath.Dir(s.Kube))

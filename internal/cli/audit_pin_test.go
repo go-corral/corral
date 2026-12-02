@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/policy"
 	"github.com/go-corral/corral/internal/sandbox"
 )
@@ -61,7 +62,7 @@ func TestRunDryRunPinsDefaultAuditPath(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("run --dry-run exit=%d", code)
 			}
-			if want := auditPinArg(defaultAuditPath(tc.wantState, tc.wantConfig)); !strings.Contains(out, want) {
+			if want := auditPinArg(audit.DefaultPath(tc.wantState, tc.wantConfig)); !strings.Contains(out, want) {
 				t.Errorf("dry-run argv must contain %q:\n%s", want, out)
 			}
 		})
@@ -89,7 +90,7 @@ func TestRunBannerShowsOwnAuditPath(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("run --dry-run exit=%d", code)
 	}
-	own := defaultAuditPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
+	own := audit.DefaultPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
 	if want := "audit events in " + abbrevHome(own, home); !strings.Contains(stderr, want) {
 		t.Errorf("banner must contain %q:\n%s", want, stderr)
 	}
@@ -168,7 +169,7 @@ func TestCmdHookAuditPinReceivesRecord(t *testing.T) {
 	if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
 		t.Errorf("policy.audit.path must not receive a record while the pin is set, stat err: %v", err)
 	}
-	def := defaultAuditPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
+	def := audit.DefaultPath(filepath.Join(home, ".local", "state"), filepath.Join(home, ".claude"))
 	if _, err := os.Stat(def); !os.IsNotExist(err) {
 		t.Errorf("the default must not receive a record while the pin is set, stat err: %v", err)
 	}
