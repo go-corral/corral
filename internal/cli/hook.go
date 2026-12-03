@@ -73,7 +73,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 func runUserPromptSubmitHook(stdin io.Reader, stdout io.Writer) int {
 	// Read the event (need session_id + prompt); bounded against hostile payloads.
 	data, _ := io.ReadAll(io.LimitReader(stdin, 1<<20))
-	ev, _ := policy.ParseEvent(data)
+	ev, _ := policy.ParseEvent(data) // best-effort; the checks below are nil-safe
 
 	// The prompt secret scan runs sandboxed or not. Soft warn-and-resubmit, keyed per prompt.
 	// When the policy cannot be evaluated, it scans for known credential formats only.
