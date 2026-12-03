@@ -12,7 +12,6 @@ import (
 	"github.com/go-corral/corral/internal/sidecar"
 )
 
-// runBridgeHarness runs testdata/bridge_harness.mjs against the bridge with the sidecar socket set.
 func runBridgeHarness(t *testing.T, socket string, args ...string) []byte {
 	t.Helper()
 	return agenttest.RunNode(t, []string{sandbox.SidecarSocketEnvVar + "=" + socket},
@@ -27,7 +26,6 @@ func TestPiBridgeNodeHarness(t *testing.T) {
 	runBridgeHarness(t, agenttest.ServeScripted(t), "events")
 }
 
-// harnessToolCall runs one tool_call through the bridge and returns the harness's report.
 func harnessToolCall(t *testing.T, socket, toolName string, input map[string]any) (result map[string]any, threw string) {
 	t.Helper()
 	arg, err := json.Marshal(map[string]any{"toolName": toolName, "input": input})

@@ -34,7 +34,6 @@ func cmdUninstall(args []string) int {
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	// --yes is meaningless without --apply.
 	if *yes && !*apply {
 		return fatalf(os.Stderr, "--yes only applies with --apply; a bare `corral uninstall` deletes nothing.")
 	}
@@ -113,7 +112,6 @@ type uninstallFootprint struct {
 	ConfigErr error
 }
 
-// agentEnforcement is one known agent's enforcement-registration state.
 type agentEnforcement struct {
 	Name       string
 	ConfigDir  string
@@ -122,14 +120,12 @@ type agentEnforcement struct {
 	Err        error
 }
 
-// cacheFootprint is corral's host cache dir and its top-level entries.
 type cacheFootprint struct {
 	Dir     string
 	Exists  bool
 	Entries []cacheEntry
 }
 
-// cacheEntry is one top-level entry under the cache dir.
 type cacheEntry struct {
 	Name string
 	Path string
@@ -144,7 +140,6 @@ type stateFootprint struct {
 	Records  int
 }
 
-// auditFootprint is one audit log candidate and its siblings.
 type auditFootprint struct {
 	Path       string
 	Source     string // why this path: the config key, or the agent whose config dir it defaults under
@@ -193,7 +188,6 @@ func defaultGlobalConfigPath(home string) string {
 	return filepath.Join(home, ".config", "corral", "config.yml")
 }
 
-// corralCacheDir is corral's host cache dir. Hardcoded under ~/.cache (every writer does the same).
 func corralCacheDir(home string) string { return filepath.Join(home, ".cache", "corral") }
 
 // collectAgentEnforcement asks every known agent whether corral's enforcement is registered
@@ -217,7 +211,6 @@ func collectAgentEnforcement(home string, host map[string]string) []agentEnforce
 	return out
 }
 
-// collectCacheFootprint lists the top-level entries under corral's cache dir.
 func collectCacheFootprint(home string) cacheFootprint {
 	out := cacheFootprint{Dir: corralCacheDir(home)}
 	entries, err := os.ReadDir(out.Dir)
@@ -232,7 +225,6 @@ func collectCacheFootprint(home string) cacheFootprint {
 	return out
 }
 
-// treeSize is the recursive size of a file or directory, best-effort.
 func treeSize(path string) int64 {
 	var total int64
 	_ = filepath.WalkDir(path, func(_ string, d os.DirEntry, err error) error {
@@ -311,7 +303,6 @@ func collectAuditFootprint(cfg *config.Config, home string, host map[string]stri
 	return out
 }
 
-// present reports whether any file of the log is on disk.
 func (af auditFootprint) present() bool {
 	return af.Exists || len(af.Backups) > 0 || af.LockExists
 }
@@ -327,7 +318,6 @@ func uninstallSection(w io.Writer, c report.Style, title, note string) {
 	}
 }
 
-// presence returns the footprint glyph for an item that exists or not.
 func presence(exists bool) report.Glyph {
 	if exists {
 		return report.On
@@ -335,14 +325,12 @@ func presence(exists bool) report.Glyph {
 	return report.Off
 }
 
-// printUninstallFootprint renders the read-only manifest.
 func printUninstallFootprint(out io.Writer, c report.Style, fp uninstallFootprint) {
 	reportUninstallEnforcement(out, c, fp)
 	reportUninstallState(out, c, fp)
 	reportUninstallKept(out, c, fp)
 }
 
-// reportUninstallEnforcement lists, per known agent, whether corral's enforcement is registered.
 func reportUninstallEnforcement(out io.Writer, c report.Style, fp uninstallFootprint) {
 	uninstallSection(out, c, "enforcement", "corral's registration in each agent's own config")
 	for _, a := range fp.Agents {
@@ -362,7 +350,6 @@ func reportUninstallEnforcement(out io.Writer, c report.Style, fp uninstallFootp
 	}
 }
 
-// reportUninstallState lists corral's own state: cache, trust/state dir, and audit logs.
 func reportUninstallState(out io.Writer, c report.Style, fp uninstallFootprint) {
 	uninstallSection(out, c, "state", "removed by --apply")
 
@@ -475,7 +462,6 @@ func confirmPhase(opts uninstallOptions, in io.Reader, out io.Writer, prompt str
 	return promptYesNo(in, out, prompt)
 }
 
-// skipped prints the visible "declined" marker.
 func skipped(out io.Writer, c report.Style) { c.Message(out, report.Off, "skipped") }
 
 // uninstallGCPhase reaps orphaned provider resources before the rest of the removal, while
@@ -502,7 +488,6 @@ func uninstallGCPhase(opts uninstallOptions, fp uninstallFootprint, in io.Reader
 	return false
 }
 
-// deregisterPhase removes corral's enforcement registration from every known agent.
 func deregisterPhase(opts uninstallOptions, in io.Reader, out io.Writer) bool {
 	c := opts.Colors
 	uninstallSection(out, c, "de-register", "")
@@ -576,7 +561,6 @@ func removeStateDir(dir string) error {
 	return os.Remove(dir)
 }
 
-// deleteReported reports one deletion and whether it failed.
 func deleteReported(out io.Writer, c report.Style, path string, err error) bool {
 	if err != nil {
 		c.Message(out, report.Blocked, "cannot delete "+path)
@@ -587,7 +571,6 @@ func deleteReported(out io.Writer, c report.Style, path string, err error) bool 
 	return false
 }
 
-// auditPhase deletes each present audit log with its rotated backups and lock file.
 func auditPhase(opts uninstallOptions, fp uninstallFootprint, in io.Reader, out io.Writer) bool {
 	c := opts.Colors
 	uninstallSection(out, c, "audit logs", "")
@@ -644,7 +627,6 @@ func auditPhase(opts uninstallOptions, fp uninstallFootprint, in io.Reader, out 
 	return failed
 }
 
-// plural picks the singular or plural form for n.
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one

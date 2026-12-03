@@ -100,8 +100,7 @@ type policyFiles struct {
 	ai        policy.AIIgnoreDiscovery
 }
 
-// readPolicyFiles reads the policy files on the host. Best-effort: an unreadable file
-// contributes nothing.
+// readPolicyFiles reads the policy files on the host.
 func readPolicyFiles(in Inputs) policyFiles {
 	return policyFiles{
 		hookPaths: agents.LookupOrDefault(in.Config.EffectiveAgent()).ProtectedPaths(in.Config.AgentConfigDir(in.Home, in.Env)),
@@ -124,7 +123,6 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		return nil, err
 	}
 
-	// Self-protect target + content-scan skip list, both canonicalized.
 	configDir, err := CanonicalAgentConfigDir(cfg, in.Home, in.Env, fsys)
 	if err != nil {
 		return nil, err
@@ -134,14 +132,14 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		return nil, err
 	}
 
-	// Non-corral hook script paths from the active agent's settings. Best-effort.
+	// Non-corral hook script paths from the active agent's settings.
 	hookPaths := canonicalHookPaths(files.hookPaths, fsys)
 
 	// Per-agent self-protect footprint: the active agent's anchors the configDir checks;
 	// every registered agent's drives the defense-in-depth path-segment scan.
 	footprint, allFootprints := agentFootprints(cfg)
 
-	// Repo-level AI ignore globs, rooted at the directory that holds the sources. Best-effort.
+	// Repo-level AI ignore globs, rooted at the directory that holds the sources.
 	ai := files.ai
 	aiRoot := ""
 	if ai.Dir != "" {
@@ -158,7 +156,6 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	}
 
 	// Canonical audit-log base: the live log and all its rotated backups are prefix-protected.
-	// Best-effort: an unresolvable path degrades to the exact-match entries.
 	auditBase, _ := policy.CanonicalizeRootIn(fsys, in.AuditPath, "")
 
 	sp := policy.SelfProtect{
@@ -190,7 +187,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 // canonicalHookPaths canonicalizes in fsys and de-duplicates the extra host artifacts the active
 // agent needs the fail-closed hook to self-protect — for claude, the non-corral command hook scripts
 // across its merged settings, whose code runs host-side next session. The agent supplies raw paths
-// (it does not import policy). Best-effort: any unresolvable input contributes nothing. Never
+// (it does not import policy). Never
 // errors, so a broken config degrades to the static .claude/hooks assumption rather than breaking
 // policy init.
 func canonicalHookPaths(paths []string, fsys policy.FS) []string {
@@ -257,7 +254,7 @@ func buildAuditor(cfg *config.Config, auditPath string) policy.AuditFunc {
 }
 
 // auditProtectedPaths returns self-protect entries for the audit log at base and its backups,
-// canonicalized in fsys. Canonicalized leniently: unresolvable paths are skipped.
+// canonicalized in fsys.
 func auditProtectedPaths(base string, fsys policy.FS) map[string]string {
 	out := map[string]string{}
 	add := func(p, reason string) {

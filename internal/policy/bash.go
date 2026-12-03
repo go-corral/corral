@@ -308,7 +308,6 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 	return Decision{}, false
 }
 
-// checkRM denies a recursive rm targeting a catastrophic or secret path.
 func checkRM(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	recursive := false
 	var targets []argWord
@@ -322,7 +321,6 @@ func checkRM(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 				recursive = true
 			}
 		case strings.HasPrefix(t, "--"):
-			// other long flag
 		default:
 			targets = append(targets, a)
 		}
@@ -343,7 +341,6 @@ func checkRM(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	return "", false
 }
 
-// checkFind denies `find … -delete` targeting a secret/credential path or corral's own config.
 func checkFind(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	deletes := false
 	for _, a := range sc.args() {
@@ -432,7 +429,6 @@ func callHasProcSubst(ce *syntax.CallExpr) bool {
 	return false
 }
 
-// checkChmod denies a chmod that grants world (other) write — octal or symbolic.
 func checkChmod(sc simpleCommand) (string, bool) {
 	for _, a := range sc.args() {
 		t := a.text
@@ -447,8 +443,6 @@ func checkChmod(sc simpleCommand) (string, bool) {
 	return "", false
 }
 
-// grantsWorldWrite reports whether a chmod mode (octal or symbolic) gives the "other" class
-// write permission.
 func grantsWorldWrite(mode string) bool {
 	if isOctal(mode) {
 		last := mode[len(mode)-1] - '0'

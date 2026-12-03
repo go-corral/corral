@@ -45,8 +45,6 @@ func ParseKind(s string) (Kind, error) {
 	}
 }
 
-// ResolveKind picks the backend: the explicit override when non-empty, else the
-// OS default. The concrete backend is constructed by the cli factory.
 func ResolveKind(override string) (Kind, error) {
 	if override != "" {
 		return ParseKind(override)

@@ -8,9 +8,7 @@ import (
 )
 
 // TestPiBridgeSourceWellFormed pins the embedded bridge's load-bearing shape so a careless
-// edit cannot silently drop a handler or the fail-closed wiring. The bridge is exercised
-// end-to-end against a real pi binary by the gated integration test; this is the cheap
-// always-on guard.
+// edit cannot silently drop a handler or the fail-closed wiring.
 func TestPiBridgeSourceWellFormed(t *testing.T) {
 	src := string(bridgeSource)
 	if len(src) == 0 {

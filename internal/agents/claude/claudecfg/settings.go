@@ -520,8 +520,6 @@ func (s SyncSummary) String() string {
 	return strings.Join(parts, "; ")
 }
 
-// SummarizeSync compares a canonical baseline against a synced output, reporting which hook
-// events corral registered, updated, or removed.
 func SummarizeSync(baseline, rendered []byte) (SyncSummary, error) {
 	var s SyncSummary
 	beforeHooks, err := summaryParse(baseline)

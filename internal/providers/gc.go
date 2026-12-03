@@ -5,7 +5,6 @@ import (
 	"fmt"
 )
 
-// Reapers returns the subset of providers that implement Reaper.
 func Reapers(ps []Provider) []Reaper {
 	var out []Reaper
 	for _, p := range ps {

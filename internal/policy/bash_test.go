@@ -77,7 +77,7 @@ func TestBashRuleDenies(t *testing.T) {
 		{"rm-corral-yml", "rm -rf /home/u/project/.corral.yml"},
 		{"redirect-global-config", "echo x > ~/.config/corral/config.yml"},
 		// compound commands & function bodies are walked recursively — these must
-		// not bypass the gates (regression guards for the review's false claims)
+		// not bypass the gates
 		{"subshell-rm", "( rm -rf ~/.ssh )"},
 		{"block-redirect", "{ echo x > /home/u/svc/.env; }"},
 		{"if-rm", "if true; then rm -rf ~/.gnupg; fi"},

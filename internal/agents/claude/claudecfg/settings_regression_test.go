@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// TestSyncErrorSettingsPathRequired asserts Sync rejects an empty SettingsPath.
 func TestSyncErrorSettingsPathRequired(t *testing.T) {
 	_, _, err := Sync(SyncOptions{BinaryPath: testBinary})
 	if err == nil || !strings.Contains(err.Error(), "claudecfg: SettingsPath is required") {
@@ -16,7 +15,6 @@ func TestSyncErrorSettingsPathRequired(t *testing.T) {
 	}
 }
 
-// TestSyncErrorBinaryPathRequired asserts Sync rejects an empty BinaryPath.
 func TestSyncErrorBinaryPathRequired(t *testing.T) {
 	dir := t.TempDir()
 	_, _, err := Sync(SyncOptions{SettingsPath: filepath.Join(dir, "settings.json")})
@@ -51,8 +49,6 @@ func TestRemoveNeedsNoBinaryPath(t *testing.T) {
 	}
 }
 
-// TestSyncErrorReadSettingsPermissionDenied covers a settings file that exists but
-// is not readable (permission denied).
 func TestSyncErrorReadSettingsPermissionDenied(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root bypasses filesystem permission checks")
@@ -60,7 +56,6 @@ func TestSyncErrorReadSettingsPermissionDenied(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
 
-	// Create a file and make it unreadable.
 	if err := os.WriteFile(path, []byte(`{}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +63,7 @@ func TestSyncErrorReadSettingsPermissionDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = os.Chmod(path, 0o644) // restore for cleanup
+		_ = os.Chmod(path, 0o644)
 	})
 
 	_, _, err := Sync(SyncOptions{SettingsPath: path, BinaryPath: testBinary})
@@ -80,13 +75,10 @@ func TestSyncErrorReadSettingsPermissionDenied(t *testing.T) {
 	}
 }
 
-// TestSyncErrorCreateSettingsDirPermissionDenied covers a parent directory that
-// cannot be created because mkdir is permission-denied.
 func TestSyncErrorCreateSettingsDirPermissionDenied(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root bypasses filesystem permission checks")
 	}
-	// Create a read-only parent directory to prevent creating the settings directory.
 	baseDir := t.TempDir()
 	readOnlyDir := filepath.Join(baseDir, "readonly")
 	settingsDir := filepath.Join(readOnlyDir, "config")
@@ -99,7 +91,7 @@ func TestSyncErrorCreateSettingsDirPermissionDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = os.Chmod(readOnlyDir, 0o755) // restore for cleanup
+		_ = os.Chmod(readOnlyDir, 0o755)
 	})
 
 	_, _, err := Sync(SyncOptions{SettingsPath: settingsPath, BinaryPath: testBinary})
@@ -110,13 +102,11 @@ func TestSyncErrorCreateSettingsDirPermissionDenied(t *testing.T) {
 		t.Errorf("expected error starting with 'create settings dir:', got: %v", err)
 	}
 
-	// The settings directory should not have been created.
 	if _, err := os.Stat(settingsDir); !os.IsNotExist(err) {
 		t.Errorf("settings directory was created despite error")
 	}
 }
 
-// TestSyncDefaultSettingsPathWithEnvVar covers the CLAUDE_CONFIG_DIR environment variable.
 func TestSyncDefaultSettingsPathWithEnvVar(t *testing.T) {
 	customDir := "/custom/config"
 	t.Setenv("CLAUDE_CONFIG_DIR", customDir)
@@ -127,8 +117,6 @@ func TestSyncDefaultSettingsPathWithEnvVar(t *testing.T) {
 	}
 }
 
-// TestSyncDefaultSettingsPathWithoutEnvVar covers the home-based default when
-// CLAUDE_CONFIG_DIR is unset.
 func TestSyncDefaultSettingsPathWithoutEnvVar(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	result := DefaultSettingsPath("/home/user")
@@ -138,16 +126,14 @@ func TestSyncDefaultSettingsPathWithoutEnvVar(t *testing.T) {
 	}
 }
 
-// TestIsCorralEntryUnmarshalableJSON covers a hook entry with unmarshalable JSON.
 func TestIsCorralEntryUnmarshalableJSON(t *testing.T) {
-	malformedRaw := json.RawMessage(`{"type": "command", "command": 123}`) // number instead of string
+	malformedRaw := json.RawMessage(`{"type": "command", "command": 123}`)
 	result := isCorralEntry(malformedRaw)
 	if result {
 		t.Error("isCorralEntry should return false for unmarshalable JSON")
 	}
 }
 
-// TestIsCorralEntryNonCommandType covers a hook entry with type != 'command'.
 func TestIsCorralEntryNonCommandType(t *testing.T) {
 	httpHook := json.RawMessage(`{"type": "http", "url": "https://example.test/hook"}`)
 	result := isCorralEntry(httpHook)
@@ -156,8 +142,6 @@ func TestIsCorralEntryNonCommandType(t *testing.T) {
 	}
 }
 
-// TestUpsertCorralHookInvalidArrayJSON covers an existing hooks[event] that is not
-// a valid JSON array (e.g., a string or object instead of array).
 func TestUpsertCorralHookInvalidArrayJSON(t *testing.T) {
 	hooks := map[string]json.RawMessage{
 		"PreToolUse": json.RawMessage(`"not an array"`),
@@ -171,10 +155,7 @@ func TestUpsertCorralHookInvalidArrayJSON(t *testing.T) {
 	}
 }
 
-// TestSyncDryRunDoesNotWrite covers DryRun=true returning rendered content without
-// writing the file or creating the parent directory.
 func TestSyncDryRunDoesNotWrite(t *testing.T) {
-	// Use a path with a non-existent parent directory.
 	dir := t.TempDir()
 	nonExistentParent := filepath.Join(dir, "parent", "child")
 	settingsPath := filepath.Join(nonExistentParent, "settings.json")
@@ -194,24 +175,19 @@ func TestSyncDryRunDoesNotWrite(t *testing.T) {
 		t.Error("Sync should return rendered content even in DryRun mode")
 	}
 
-	// The parent directory should not be created.
 	if _, err := os.Stat(nonExistentParent); !os.IsNotExist(err) {
 		t.Errorf("parent directory was created in DryRun mode")
 	}
 
-	// The file should not be created.
 	if _, err := os.Stat(settingsPath); !os.IsNotExist(err) {
 		t.Errorf("settings file was created in DryRun mode")
 	}
 }
 
-// TestSyncRenderAllThreeHookEvents covers multiple upsertCorralHook calls
-// (PreToolUse, SessionStart, UserPromptSubmit) appearing in output with correct
-// commands and timeout values.
 func TestSyncRenderAllThreeHookEvents(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
-	timeout := 15 // custom timeout to verify it's used
+	timeout := 15
 
 	rendered, _, err := Sync(SyncOptions{
 		SettingsPath: path,
@@ -223,14 +199,12 @@ func TestSyncRenderAllThreeHookEvents(t *testing.T) {
 	}
 
 	s := string(rendered)
-	// Verify all three events are present.
 	for _, event := range []string{"PreToolUse", "SessionStart", "UserPromptSubmit"} {
 		if !strings.Contains(s, `"`+event+`"`) {
 			t.Errorf("missing hook event %s", event)
 		}
 	}
 
-	// Verify correct commands.
 	if !strings.Contains(s, hookSubcommand) {
 		t.Error("PreToolUse command not found")
 	}
@@ -241,7 +215,6 @@ func TestSyncRenderAllThreeHookEvents(t *testing.T) {
 		t.Error("UserPromptSubmit command not found")
 	}
 
-	// Verify custom timeout is used in all hooks.
 	// Custom timeout (15) should appear multiple times (once per hook type).
 	// Note: JSON marshaling adds spaces after colons: "timeout": 15
 	count := strings.Count(s, `"timeout": 15`)
@@ -250,8 +223,6 @@ func TestSyncRenderAllThreeHookEvents(t *testing.T) {
 	}
 }
 
-// TestSyncCustomMatcher covers a custom Matcher override, and custom TimeoutSecs across all
-// hooks.
 func TestSyncCustomMatcher(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
@@ -269,12 +240,10 @@ func TestSyncCustomMatcher(t *testing.T) {
 	}
 
 	s := string(rendered)
-	// PreToolUse should have the custom matcher.
 	if !strings.Contains(s, customMatcher) {
 		t.Errorf("custom matcher not found in PreToolUse: %s", s)
 	}
 
-	// All hooks should use custom timeout.
 	count := strings.Count(s, `"timeout": 20`)
 	if count < 3 {
 		t.Errorf("custom timeout not used: found %d occurrences, want at least 3", count)

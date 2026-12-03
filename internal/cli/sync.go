@@ -13,8 +13,6 @@ import (
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
-// cmdSync installs (or previews) the selected agent's policy enforcement. With --remove
-// it de-registers instead.
 func cmdSync(args []string) int {
 	agentName, args := splitAgentArg(args)
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
@@ -87,7 +85,6 @@ func cmdSync(args []string) int {
 	return 0
 }
 
-// writeSyncReport prints the sync messages, then the settings diff.
 func writeSyncReport(w io.Writer, c report.Style, res agents.SyncReport, dryRun bool) {
 	g := report.Ready
 	if dryRun {

@@ -20,8 +20,6 @@ func newBackend(kind sandbox.Kind, bwrapPath string, sandboxCfg config.Sandbox) 
 	}
 }
 
-// setBackendNotes folds backend.AgentNotes() into spec.SetEnv under
-// sandbox.BackendNotesEnvVar for the session-start hook.
 func setBackendNotes(spec *sandbox.SandboxSpec, backend sandbox.Backend) {
 	notes := backend.AgentNotes()
 	if len(notes) == 0 {

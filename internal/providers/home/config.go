@@ -20,7 +20,6 @@ type Config struct {
 	Keep []string `yaml:"keep"`
 }
 
-// Grants describes what the home provider adds.
 func (c Config) Grants() string {
 	return "private $HOME (allowed paths symlinked in; tool caches & state isolated)"
 }
@@ -66,7 +65,6 @@ func keepRel(entry string) (string, bool) {
 	return e, true
 }
 
-// Dir returns the resolved private-home directory and whether the home provider is enabled.
 func (c Config) Dir(realHome, agentConfigDir string) (dir string, enabled bool) {
 	if !c.Enabled {
 		return "", false

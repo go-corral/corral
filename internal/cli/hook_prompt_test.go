@@ -161,7 +161,7 @@ func TestPresenceAckSilencesWarningButKeepsScan(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TMPDIR", dir)
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	bareSession(t) // not sandboxed
+	bareSession(t)
 	t.Setenv(sandbox.PresenceAckEnvVar, "1")
 
 	// A clean prompt: silently allowed, and nothing is persisted for it.

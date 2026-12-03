@@ -43,7 +43,6 @@ func TestEmbeddedBaselineValidMacOSTokens(t *testing.T) {
 func TestRulesForUnionsAgentRules(t *testing.T) {
 	base := BaselineRules()
 
-	// No agent rules: identical contents to the baseline, and the baseline is untouched.
 	if got := RulesFor(SandboxSpec{}); len(got) != len(base) {
 		t.Fatalf("RulesFor with no agent rules = %d rules, want baseline len %d", len(got), len(base))
 	}
@@ -56,7 +55,6 @@ func TestRulesForUnionsAgentRules(t *testing.T) {
 	if got[len(got)-1].Path != agentRule.Path {
 		t.Errorf("agent rule must come last (after the baseline), got last=%q", got[len(got)-1].Path)
 	}
-	// The shared baseline must be unchanged (RulesFor returns a fresh slice).
 	if len(BaselineRules()) != len(base) {
 		t.Errorf("RulesFor mutated the shared baseline: len now %d, was %d", len(BaselineRules()), len(base))
 	}
@@ -108,7 +106,6 @@ func TestArchMatch(t *testing.T) {
 }
 
 func TestValidateLinuxTokensRejectsUnknown(t *testing.T) {
-	// A linux rule referencing a macOS-only token must be caught.
 	rules := []Rule{{Path: "$SESSION_TMPDIR/x", Description: "d", Archs: []string{"linux"}}}
 	if err := validateLinuxTokens(rules); err == nil {
 		t.Fatal("expected unknown-token error for a linux rule using $SESSION_TMPDIR")
@@ -121,7 +118,6 @@ func TestValidateLinuxTokensRejectsUnknown(t *testing.T) {
 }
 
 func TestValidateMacOSTokensRejectsUnknown(t *testing.T) {
-	// A macOS rule referencing a Linux-only / unknown token must be caught.
 	bad := []Rule{{Path: "$XDG_RUNTIME_DIR/x", Description: "d", Archs: []string{"macos"}}}
 	if err := validateMacOSTokens(bad); err == nil {
 		t.Fatal("expected unknown-token error for a macOS rule using $XDG_RUNTIME_DIR")
@@ -178,8 +174,6 @@ func TestNoSecretPathsInBaseline(t *testing.T) {
 	}
 }
 
-// TestMacOSRulesCarriedAsData: macOS rules must be present (for the Seatbelt backend)
-// and must be distinguishable from the Linux-applicable set.
 func TestMacOSRulesCarriedAsData(t *testing.T) {
 	var macOnly int
 	for _, r := range baselineRules {

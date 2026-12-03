@@ -45,7 +45,6 @@ func TestLoggerRotates(t *testing.T) {
 	l := newLogger(p, time.Hour, 24*time.Hour, false)
 	start := time.Unix(1700000000, 0).UTC()
 
-	// First window.
 	l.now = func() time.Time { return start }
 	if err := l.Log(Record{Action: "allow", Tool: "Read", Reason: "in-first-window"}); err != nil {
 		t.Fatal(err)

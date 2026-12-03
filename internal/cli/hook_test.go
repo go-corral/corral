@@ -14,7 +14,7 @@ import (
 // running outside the sandbox. It must stay silent there (no CORRAL_SANDBOX marker) rather than
 // misinform an unsandboxed session that it is sandboxed.
 func TestSessionStartHookSilentWhenUnsandboxed(t *testing.T) {
-	t.Setenv(sandbox.SandboxEnvVar, "") // not sandboxed
+	t.Setenv(sandbox.SandboxEnvVar, "")
 
 	var buf strings.Builder
 	code := runSessionStartHook(strings.NewReader(`{"hook_event_name":"SessionStart","source":"startup"}`), &buf)
@@ -100,7 +100,7 @@ func TestSessionStartHookInjectsBackendNotes(t *testing.T) {
 
 // Inside the sandbox, the presence warning stays silent — there is nothing to warn about.
 func TestUserPromptSubmitSilentWhenSandboxed(t *testing.T) {
-	t.Setenv(sandbox.SandboxEnvVar, "1") // sandboxed
+	t.Setenv(sandbox.SandboxEnvVar, "1")
 	t.Setenv(sandbox.SidecarSocketEnvVar, "")
 
 	var buf strings.Builder
@@ -115,7 +115,7 @@ func TestUserPromptSubmitSilentWhenSandboxed(t *testing.T) {
 // When not sandboxed, the first prompt of a session is swallowed with a bright warning; a later
 // prompt in the same session proceeds (resubmit-once via the per-session marker).
 func TestUserPromptSubmitWarnsOnceWhenUnsandboxed(t *testing.T) {
-	bareSession(t)                  // not sandboxed
+	bareSession(t)
 	t.Setenv("TMPDIR", t.TempDir()) // isolate the per-session marker
 	event := `{"session_id":"sess-abc","prompt":"do a thing"}`
 

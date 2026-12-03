@@ -135,9 +135,6 @@ func pendingExtensions(exts []globalExtension, extDir string) []pendingExtension
 	return pending
 }
 
-// Sync handles `corral sync pi`: installs the agent's global extensions (the presence
-// backstop). When in.DryRun it reports what would change without writing. in.Remove runs the
-// inverse.
 func (p agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 	if in.Remove {
 		return p.removeSync(in)

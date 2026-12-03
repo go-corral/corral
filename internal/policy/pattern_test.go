@@ -12,7 +12,7 @@ import (
 // lstat of the system ancestors it must walk — which happens only when the suite
 // runs inside a nested corral sandbox that masks /home and /private/etc. The assertion
 // is meaningful only where those paths are stat-able (CI Linux, or a dev box
-// outside the sandbox, e.g. via scripts/m3-etc-verify.sh). A non-permission error
+// outside the sandbox). A non-permission error
 // stays fatal, so genuine fail-closed regressions still surface; production keeps
 // using strict Canonicalize and correctly fails closed on this same EPERM.
 func evalOrSkip(t *testing.T, r *PathPatternRule, ev *HookEvent) (Decision, bool) {

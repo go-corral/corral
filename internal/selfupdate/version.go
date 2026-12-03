@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// StripV removes a single leading "v" from a version/tag string.
 func StripV(s string) string {
 	return strings.TrimPrefix(strings.TrimSpace(s), "v")
 }

@@ -5,8 +5,6 @@ package block
 
 import "strings"
 
-// AgentNotes returns the agent note for the config-added deny lists, or nil when
-// both are empty.
 func AgentNotes(dirs, files []string) []string {
 	if len(dirs)+len(files) == 0 {
 		return nil

@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// fakeReaper is a Provider that also implements Reaper, for GC tests.
 type fakeReaper struct {
 	fakeProvider
 	orphans []Orphan

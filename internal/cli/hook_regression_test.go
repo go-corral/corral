@@ -25,7 +25,6 @@ func TestPresenceMarkerPathSanitization(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			path := presenceMarkerPath(c.sessionID)
-			// Verify it's a valid filesystem path under TMPDIR
 			if !strings.HasPrefix(path, tmpDir) {
 				t.Errorf("marker path not under TMPDIR: %q", path)
 			}
@@ -56,7 +55,6 @@ func TestPresenceMarkerPathEmptyID(t *testing.T) {
 	if !strings.HasPrefix(path, tmpDir) {
 		t.Errorf("empty ID marker not under TMPDIR: %q", path)
 	}
-	// Empty ID should produce a stable shared marker containing "corral-unsandboxed-"
 	if !strings.Contains(filepath.Base(path), "corral-unsandboxed-") {
 		t.Errorf("empty ID must produce a shared marker, got %q", path)
 	}
@@ -71,10 +69,6 @@ func TestPresenceMarkerPathLongID(t *testing.T) {
 	path := presenceMarkerPath(longID)
 
 	filename := filepath.Base(path)
-	// After sanitization and truncation, safe is at most 128 chars.
-	// The prefix "corral-unsandboxed-" is then prepended, making the total filename
-	// at most 128 + 19 = 147 chars.
-	// The part after the prefix must be exactly 128 chars (since the input was > 128).
 	safePart := strings.TrimPrefix(filename, "corral-unsandboxed-")
 	if len(safePart) > 128 {
 		t.Errorf("marker filename safe part too long: %q (truncation failed, len=%d)", safePart, len(safePart))

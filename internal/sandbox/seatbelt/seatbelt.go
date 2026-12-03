@@ -188,8 +188,6 @@ func (b Backend) Prepare(spec *sandbox.SandboxSpec, w io.Writer) (sandbox.Launch
 	return prep, nil
 }
 
-// Argv compiles spec into a full sandbox-exec invocation: the binary, the
-// profile inline via -p, then the command.
 func (b Backend) Argv(spec sandbox.SandboxSpec, command []string) ([]string, error) {
 	if len(command) == 0 {
 		return nil, errors.New("sandbox: empty command")
@@ -542,8 +540,6 @@ func normalizeMacPath(p string) string {
 // targets.
 func NormalizeMacPath(p string) string { return normalizeMacPath(p) }
 
-// sbplEscape escapes a Go string for an SBPL double-quoted string literal:
-// backslash and double-quote.
 func sbplEscape(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `"`, `\"`)

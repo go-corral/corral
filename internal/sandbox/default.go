@@ -34,8 +34,6 @@ const AgentEnvVar = "CORRAL_AGENT"
 // sandbox, which would otherwise re-resolve it from the private home.
 const AuditPathEnvVar = "CORRAL_AUDIT_PATH"
 
-// SidecarSocketEnvVar names the unix socket of the launcher's sidecar inside
-// the sandbox.
 const SidecarSocketEnvVar = "CORRAL_SIDECAR_SOCKET"
 
 // SidecarDirPrefix starts the name of every sidecar socket directory, so a
@@ -87,14 +85,11 @@ func EnvEnabled(name string) bool {
 	}
 }
 
-// HooksDisabled reports whether the kill switch is in effect: enabled and not
-// inside corral's own sandbox.
 func HooksDisabled() bool { return !InsideCorral() && EnvEnabled(DisableHooksEnvVar) }
 
 // PresenceAcked reports whether the user has acknowledged running without corral run.
 func PresenceAcked() bool { return EnvEnabled(PresenceAckEnvVar) }
 
-// DefaultParams is the host-and-config-derived input to DefaultSpec.
 type DefaultParams struct {
 	Home        string
 	SandboxHome string // $HOME the child sees; defaults to Home

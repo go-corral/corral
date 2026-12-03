@@ -40,7 +40,6 @@ const (
 // panic or error inside it never changes the allow/deny outcome.
 type AuditFunc func(ev *HookEvent, dec Decision)
 
-// RunHook is the simple default (exit-2 Deny path), retained for tests.
 func RunHook(eng *Engine, r io.Reader, errw io.Writer) int {
 	return RunHookWith(eng, r, io.Discard, errw, PresentExit2)
 }
@@ -49,7 +48,6 @@ func RunHookWith(eng *Engine, r io.Reader, out, errw io.Writer, present Presenta
 	return RunHookWithAudit(eng, nil, OSFS{}, r, out, errw, present)
 }
 
-// BlockFailClosed writes the FailClosed text to w and returns ExitBlock.
 func BlockFailClosed(w io.Writer, format string, a ...any) int {
 	fmt.Fprintf(w, "corral: %s\n", FailClosed(fmt.Sprintf(format, a...)))
 	return ExitBlock

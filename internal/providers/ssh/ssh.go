@@ -125,7 +125,6 @@ func (s *ssh) collectConfigFiles() []sshFile {
 	var out []sshFile
 	seen := map[string]bool{}
 
-	// vet resolves dst to a real path and applies the guards.
 	vet := func(dst string) (real string, ok bool) {
 		if len(seen) >= sshMaxFiles {
 			return "", false
@@ -213,7 +212,6 @@ func parseIncludes(path string) []string {
 	return incs
 }
 
-// splitKeyword splits an ssh_config line into its keyword and the remainder.
 func splitKeyword(line string) (kw, rest string) {
 	i := strings.IndexAny(line, " \t=")
 	if i < 0 {

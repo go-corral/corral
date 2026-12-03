@@ -151,7 +151,6 @@ func (k Config) EffectiveClusters() []ResolvedCluster {
 	return out
 }
 
-// AnyClusterEnabled reports whether at least one effective cluster is enabled.
 func (k Config) AnyClusterEnabled() bool {
 	for _, c := range k.EffectiveClusters() {
 		if c.Config.Enabled {
@@ -161,7 +160,6 @@ func (k Config) AnyClusterEnabled() bool {
 	return false
 }
 
-// EnabledClustersOptional reports whether every enabled cluster is optional.
 func (k Config) EnabledClustersOptional() bool {
 	for _, c := range k.EffectiveClusters() {
 		if c.Config.Enabled && !c.Config.Optional {

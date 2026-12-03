@@ -2,7 +2,6 @@ package pi
 
 import "github.com/go-corral/corral/internal/agents/spec"
 
-// Config is pi's config-owned settings surface.
 type Config struct {
 	spec.Args `yaml:",inline"`
 }

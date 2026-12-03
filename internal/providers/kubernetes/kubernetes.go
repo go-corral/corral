@@ -495,7 +495,6 @@ func normalizeServer(host string) string {
 	return u.String()
 }
 
-// teardownAll tears down every minted cluster and removes the session kubeconfig.
 func teardownAll(ctx context.Context, minted []mintedCluster, kubeconfigPath string) error {
 	var errs []error
 	for _, m := range minted {
@@ -919,8 +918,6 @@ func describeResource(r k8sResource, lbls map[string]string) string {
 	return fmt.Sprintf("%s %s (user=%s session=%s)", r.kind, loc, lbls[labelUser], lbls[labelSession])
 }
 
-// sanitizeDNS lowercases s, collapses runs of DNS-1123-invalid characters to '-', trims
-// leading/trailing '-', and caps length.
 func sanitizeDNS(s string) string {
 	s = strings.ToLower(s)
 	var b strings.Builder

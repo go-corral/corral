@@ -9,7 +9,7 @@ import (
 )
 
 // maxAgentBytes restricts the notes size to avoid blowing up the environment variables
-const maxAgentBytes = 64 << 10 // 64 KiB
+const maxAgentBytes = 64 << 10
 
 // Config contains the lines added to the context
 type Config struct {

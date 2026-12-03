@@ -189,8 +189,6 @@ func (a agent) Doctor(in spec.StatusInput) []health.Check {
 	return []health.Check{plugin, c}
 }
 
-// Sync installs the presence backstop. With in.DryRun it reports without writing; in.Remove
-// runs the inverse.
 func (a agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 	if in.Remove {
 		return a.removeSync(in)

@@ -58,13 +58,11 @@ const (
 	DecisionExit2 = "exit2"
 )
 
-// Request is the header line of a connection.
 type Request struct {
 	Type     string `json:"type"`
 	Decision string `json:"decision"`
 }
 
-// Response is the final line of a connection.
 type Response struct {
 	Code   int    `json:"code"`
 	Stdout string `json:"stdout"`
@@ -109,7 +107,6 @@ type answer struct {
 	Kind    string `json:"kind,omitempty"`
 }
 
-// Server listens on a unix socket inside a private directory.
 type Server struct {
 	dir  string
 	path string
@@ -135,13 +132,10 @@ func Start(h Handler) (*Server, error) {
 	return s, nil
 }
 
-// Dir returns the directory that holds the socket.
 func (s *Server) Dir() string { return s.dir }
 
-// Path returns the socket path.
 func (s *Server) Path() string { return s.path }
 
-// Close stops the listener and removes the directory.
 func (s *Server) Close() error {
 	return errors.Join(s.ln.Close(), os.RemoveAll(s.dir))
 }
@@ -239,7 +233,6 @@ func (c *connFS) ask(q question, max int) (answer, error) {
 	return a, c.err
 }
 
-// remoteError is an error from the client's filesystem.
 type remoteError struct{ msg, kind string }
 
 func (e *remoteError) Error() string { return e.msg }

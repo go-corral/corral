@@ -62,7 +62,6 @@ func (s Sandbox) Validate() error {
 	return s.Bwrap.Validate()
 }
 
-// Config is the fully-merged, validated corral configuration.
 type Config struct {
 	Net       Net               `yaml:"net"`
 	Sandbox   Sandbox           `yaml:"sandbox"`
@@ -148,13 +147,11 @@ type Providers struct {
 	Gitlab     gitlab.Config     `yaml:"gitlab"`
 }
 
-// Policy tunes the policy engine (the hook-side gates).
 type Policy struct {
 	SecretScan SecretScan   `yaml:"secretScan"`
 	Audit      audit.Config `yaml:"audit"`
 }
 
-// SecretScan tunes the content secret scanner.
 type SecretScan struct {
 	EntropyThreshold float64  `yaml:"entropyThreshold"`
 	SkipPaths        []string `yaml:"skipPaths"`
@@ -310,7 +307,6 @@ update:
   checkOnStart: true
 `
 
-// LoadOptions configures Load.
 type LoadOptions struct {
 	Home       string
 	GlobalPath string
@@ -318,7 +314,6 @@ type LoadOptions struct {
 	Profiles   []string
 }
 
-// Source records a configuration layer that contributed to the merged result.
 type Source struct {
 	Kind string
 	Path string

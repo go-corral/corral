@@ -73,7 +73,6 @@ func TestMainSubcommandHelpFlag(t *testing.T) {
 	})
 }
 
-// TestParseFlagsValidArgs: valid args return (0, true) so caller proceeds
 func TestParseFlagsValidArgs(t *testing.T) {
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	fs.String("foo", "", "test flag")

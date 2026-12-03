@@ -2,7 +2,6 @@ package policy
 
 import "fmt"
 
-// Rule evaluates a single policy concern against an event.
 type Rule interface {
 	Name() string
 	// Evaluate returns a Decision and whether the rule matched. An error means the rule could
@@ -10,7 +9,6 @@ type Rule interface {
 	Evaluate(ev *HookEvent) (decision Decision, matched bool, err error)
 }
 
-// Engine evaluates an event against an ordered set of rules.
 type Engine struct {
 	rules []Rule
 }
@@ -19,7 +17,6 @@ func NewEngine(rules ...Rule) *Engine {
 	return &Engine{rules: rules}
 }
 
-// RuleNames returns the name of each rule in evaluation order.
 func (e *Engine) RuleNames() []string {
 	names := make([]string, 0, len(e.rules))
 	for _, r := range e.rules {

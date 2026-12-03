@@ -26,7 +26,6 @@ func TestSpecParamsNetNone(t *testing.T) {
 
 	params := specParams(cfg, home, proj, host, "")
 
-	// The sandbox package's NetNone must be set (it's an enum, not a string method)
 	if params.Net != sandbox.NetNone {
 		t.Errorf("specParams with Net=NetNone: got %v, want NetNone", params.Net)
 	}
@@ -47,7 +46,6 @@ func TestSpecParamsNetOpen(t *testing.T) {
 
 	params := specParams(cfg, home, proj, host, "")
 
-	// Default should be NetOpen
 	if params.Net != sandbox.NetOpen {
 		t.Errorf("specParams with Net=NetOpen (or default): got %v, want NetOpen", params.Net)
 	}
@@ -72,7 +70,6 @@ func TestSpecParamsHomeProviderEnabled(t *testing.T) {
 
 	params := specParams(cfg, home, proj, host, "")
 
-	// SandboxHome must be set to the private home
 	if params.SandboxHome == "" {
 		t.Errorf("specParams with home provider enabled: SandboxHome is empty, want private home")
 	}
@@ -96,7 +93,6 @@ func TestSpecParamsHomeProviderDisabled(t *testing.T) {
 
 	params := specParams(cfg, home, proj, host, "")
 
-	// SandboxHome should be empty when home provider is disabled
 	if params.SandboxHome != "" {
 		t.Errorf("specParams with home provider disabled: SandboxHome = %q, want empty", params.SandboxHome)
 	}

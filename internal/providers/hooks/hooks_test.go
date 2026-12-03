@@ -31,10 +31,10 @@ func (r *recorder) run(cmd *exec.Cmd) error {
 	r.cmds = append(r.cmds, cmd)
 	key := filepath.Base(cmd.Args[0])
 	if s, ok := r.stdout[key]; ok && cmd.Stdout != nil {
-		_, _ = io.WriteString(cmd.Stdout, s) // as if the hook printed to stdout
+		_, _ = io.WriteString(cmd.Stdout, s)
 	}
 	if s, ok := r.stderr[key]; ok && cmd.Stderr != nil {
-		_, _ = io.WriteString(cmd.Stderr, s) // as if the hook printed to stderr
+		_, _ = io.WriteString(cmd.Stderr, s)
 	}
 	if err, ok := r.failOn[key]; ok {
 		return err
@@ -84,7 +84,7 @@ func TestMintPreStartLexicalOrderAndSkipsDisabled(t *testing.T) {
 	h := newWith(Config{PreStart: map[string]Hook{
 		"30-c": {Exec: "c"},
 		"10-a": {Exec: "a"},
-		"20-b": {Exec: "b", Enabled: boolPtr(false)}, // disabled → skipped
+		"20-b": {Exec: "b", Enabled: boolPtr(false)},
 	}}, rec)
 	c, err := h.Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
@@ -264,7 +264,7 @@ func TestPostSessionRunsAllAndJoinsErrors(t *testing.T) {
 	rec := &recorder{failOn: map[string]error{"b": errors.New("boom-b")}}
 	h := newWith(Config{PostEnd: map[string]Hook{
 		"10-a": {Exec: "a"},
-		"20-b": {Exec: "b"}, // fails
+		"20-b": {Exec: "b"},
 		"30-c": {Exec: "c", Optional: true},
 	}}, rec)
 	c, err := h.Mint(context.Background(), spec.Session{ID: "s", WorkDir: touchFiles(t, "a", "b", "c")}, false)
@@ -781,8 +781,6 @@ func TestRealExecutableLaunchFailures(t *testing.T) {
 		})
 	}
 }
-
-// --- helpers ---
 
 func envMap(env []string) map[string]string {
 	m := make(map[string]string, len(env))

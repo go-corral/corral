@@ -1,7 +1,6 @@
 // Package health holds the result type of corral's readiness checks.
 package health
 
-// State is the outcome of one check.
 type State int
 
 const (

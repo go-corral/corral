@@ -34,7 +34,6 @@ type baselineFile struct {
 
 var knownLinuxTokens = map[string]bool{"HOME": true, "AGENT_CONFIG_DIR": true, "XDG_RUNTIME_DIR": true}
 
-// baselineRules is the validated embedded baseline, parsed once at init.
 var baselineRules = mustLoadBaseline()
 
 // BaselineRules returns the validated embedded baseline rules. The returned
@@ -81,7 +80,6 @@ func mustLoadBaseline() []Rule {
 	return rules
 }
 
-// loadBaseline strict-decodes the baseline JSON and validates each rule.
 func loadBaseline(data []byte) ([]Rule, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

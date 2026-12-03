@@ -189,8 +189,8 @@ func TestSanitizedInputStructuralOnly(t *testing.T) {
 	})
 }
 
-// Built-in tools record their "what happened" identifier verbatim (the prior gap: WebSearch
-// logged that it ran but not the query). Content/instruction fields stay byte-counted.
+// Built-in tools record their "what happened" identifier verbatim Content/instruction
+// fields stay byte-counted.
 func TestSanitizedInputBuiltinIdentifiers(t *testing.T) {
 	t.Run("WebSearch query is kept", func(t *testing.T) {
 		m := sanitizedTool(t, "WebSearch", `{"query":"golang flock semantics","allowed_domains":["go.dev"]}`)

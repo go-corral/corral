@@ -46,8 +46,6 @@ func (r mapResolve) resolve(p string) (string, []string) {
 	return p, nil
 }
 
-// macBackend is a Backend with the no-op symlink resolver (deterministic tests).
-// Per-launch tokens travel in the spec now, so withTok injects them.
 func macBackend() Backend { return Backend{Path: "sandbox-exec", resolve: noResolve{}} }
 
 // withTok returns a copy of spec carrying tokens (the per-launch token map the
@@ -172,7 +170,6 @@ func TestCompileMacOSBaselineBehavior(t *testing.T) {
 		t.Error("^/dev/fd/ must be a read regex")
 	}
 
-	// macOS-specific writable state.
 	if !hasItem(write, sbSubpath, "/Users/u/Library/Keychains") {
 		t.Error("$HOME/Library/Keychains must be writable")
 	}
@@ -313,7 +310,6 @@ func TestSeatbeltArgvCommand(t *testing.T) {
 	if argv[0] != "sandbox-exec" || argv[1] != "-p" {
 		t.Errorf("argv must start with `sandbox-exec -p`; got %v", argv[:2])
 	}
-	// After the profile: only the command.
 	want := []string{"claude", "--model", "opus"}
 	if got := argv[3:]; strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("argv tail = %v, want %v", got, want)
@@ -640,7 +636,6 @@ func TestPrepareGrantUserTempNotDarwin(t *testing.T) {
 	}
 }
 
-// allowBlock returns the body of the first (allow <op> …) block with the given header.
 func allowBlock(profile, header string) string {
 	i := strings.Index(profile, header)
 	if i < 0 {

@@ -9,7 +9,6 @@ import (
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
-// runPolicyHarness runs testdata/policy_harness.mjs against the plugin with the sidecar socket set.
 func runPolicyHarness(t *testing.T, socket string, args ...string) []byte {
 	t.Helper()
 	return agenttest.RunNode(t, []string{sandbox.SidecarSocketEnvVar + "=" + socket},
@@ -23,8 +22,6 @@ func TestOpencodePolicyNodeHarness(t *testing.T) {
 	runPolicyHarness(t, agenttest.ServeScripted(t), "events")
 }
 
-// harnessToolCall runs one execute.before through the plugin and returns the thrown message,
-// or "" when the call is allowed.
 func harnessToolCall(t *testing.T, socket, tool string, input map[string]any) string {
 	t.Helper()
 	arg, err := json.Marshal(map[string]any{"tool": tool, "input": input})

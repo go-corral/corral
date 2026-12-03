@@ -203,7 +203,6 @@ func TestKubernetesMintClusterWide(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Contribution: one read-only own-path kubeconfig mount + KUBECONFIG env + Cleanup.
 	if len(c.Mounts) != 1 || !c.Mounts[0].ReadOnly || c.Mounts[0].Src != c.Mounts[0].Dst {
 		t.Errorf("want one read-only own-path mount, got %+v", c.Mounts)
 	}
@@ -255,7 +254,6 @@ func TestKubernetesMintClusterWide(t *testing.T) {
 		t.Errorf("CRB provenance labels wrong: %v", crb.Labels)
 	}
 
-	// The kubeconfig is written, parseable, and holds the minted token + embedded CA.
 	data, err := os.ReadFile(c.Mounts[0].Src)
 	if err != nil {
 		t.Fatalf("kubeconfig not written: %v", err)
@@ -365,7 +363,6 @@ func TestKubernetesMintPreProvisioned(t *testing.T) {
 		t.Errorf("CleanupHint should name the revocation Secret and the `corral gc` backstop: %q", c.CleanupHint)
 	}
 
-	// The kubeconfig is the same minimal, parseable artifact as in managed mode.
 	data, err := os.ReadFile(c.Mounts[0].Src)
 	if err != nil {
 		t.Fatalf("kubeconfig not written: %v", err)
@@ -820,7 +817,6 @@ func TestKubernetesReaperGCAndReap(t *testing.T) {
 	if crbs, _ := cs.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{}); len(crbs.Items) != 0 {
 		t.Errorf("CRB not reaped: %d", len(crbs.Items))
 	}
-	// The unmanaged SA must survive.
 	if _, err := cs.CoreV1().ServiceAccounts("corral").Get(ctx, "default", metav1.GetOptions{}); err != nil {
 		t.Errorf("reap must not touch unmanaged resources: %v", err)
 	}
@@ -891,12 +887,10 @@ func TestKubernetesImplementsReaper(t *testing.T) {
 }
 
 func TestKubernetesAvailable(t *testing.T) {
-	// No discoverable kubeconfig → unavailable (skip safely, never error).
 	t.Setenv("KUBECONFIG", filepath.Join(t.TempDir(), "does-not-exist"))
 	if New(Config{}, t.TempDir(), "", nil).Available(context.Background()) {
 		t.Error("no kubeconfig → provider must be unavailable")
 	}
-	// A kubeconfig that defines a cluster → available.
 	dir := t.TempDir()
 	kc := clientcmdapi.NewConfig()
 	kc.Clusters["c"] = &clientcmdapi.Cluster{Server: "https://x:6443"}
@@ -940,7 +934,6 @@ func TestKubernetesMintRejectsSideEffectFree(t *testing.T) {
 	if _, err := k.Mint(context.Background(), spec.Session{User: "alice", ID: "s1"}, true); err == nil {
 		t.Fatal("k8s.Mint must reject dryRun=true (it cannot provision without API calls)")
 	}
-	// The guard must return before any cluster mutation — no SA/token actions recorded.
 	if acts := cs.Actions(); len(acts) != 0 {
 		t.Errorf("a side-effect-free Mint must make no API calls, got %d actions", len(acts))
 	}
@@ -948,7 +941,6 @@ func TestKubernetesMintRejectsSideEffectFree(t *testing.T) {
 
 // --- several clusters ---
 
-// mintedKubeconfig parses the kubeconfig a Contribution mounts.
 func mintedKubeconfig(t *testing.T, c *spec.Contribution) *clientcmdapi.Config {
 	t.Helper()
 	if len(c.Mounts) != 1 || c.Env["KUBECONFIG"] != c.Mounts[0].Src {
@@ -969,7 +961,6 @@ func contextNames(kc *clientcmdapi.Config) []string {
 	return slices.Sorted(maps.Keys(kc.Contexts))
 }
 
-// sessionSAs lists the session ServiceAccounts on cs.
 func sessionSAs(t *testing.T, cs *fake.Clientset) []string {
 	t.Helper()
 	list, err := cs.CoreV1().ServiceAccounts(metav1.NamespaceAll).List(context.Background(), metav1.ListOptions{LabelSelector: labelManaged + "=true"})

@@ -68,7 +68,6 @@ func TestLogLockFileOpenError(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "audit.jsonl")
 
-	// Create the audit directory
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatalf("failed to create audit dir: %v", err)
 	}
@@ -100,7 +99,6 @@ func TestLogFileOpenError(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "audit.jsonl")
 
-	// Create the audit directory
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatalf("failed to create audit dir: %v", err)
 	}
@@ -181,12 +179,10 @@ func TestLogSymlinkAtLogPath(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "audit.jsonl")
 
-	// Create the audit directory
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatalf("failed to create audit dir: %v", err)
 	}
 
-	// Plant a symlink at l.path
 	targetPath := filepath.Join(dir, "target")
 	if err := os.WriteFile(targetPath, []byte("target"), 0o644); err != nil {
 		t.Fatalf("failed to create symlink target: %v", err)
@@ -213,12 +209,10 @@ func TestLogSymlinkAtLockPath(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "audit.jsonl")
 
-	// Create the audit directory
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatalf("failed to create audit dir: %v", err)
 	}
 
-	// Plant a symlink at l.path+".lock"
 	lockPath := p + ".lock"
 	targetPath := filepath.Join(dir, "target")
 	if err := os.WriteFile(targetPath, []byte("target"), 0o644); err != nil {
@@ -273,7 +267,6 @@ func TestLogOpenFailure(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "audit.jsonl")
 
-	// Create the audit directory
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatalf("failed to create audit dir: %v", err)
 	}

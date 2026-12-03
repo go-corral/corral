@@ -391,7 +391,7 @@ func TestRunDeclinedLaunchDoesNotMint(t *testing.T) {
 
 	origConfirm := confirmProceed
 	t.Cleanup(func() { confirmProceed = origConfirm })
-	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { return false } // decline
+	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { return false }
 
 	origResolve := resolveProviders
 	t.Cleanup(func() { resolveProviders = origResolve })
@@ -436,7 +436,7 @@ func TestRunMintsOnlyAfterConfirmation(t *testing.T) {
 	confirmed := false
 	origConfirm := confirmProceed
 	t.Cleanup(func() { confirmProceed = origConfirm })
-	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { confirmed = true; return true } // proceed
+	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { confirmed = true; return true }
 
 	minted := false
 	origResolve := resolveProviders
@@ -622,7 +622,7 @@ func TestRunPostMintAbortFiresTeardown(t *testing.T) {
 // every layer agrees.
 func TestRunSessionHooksEndToEnd(t *testing.T) {
 	// setup writes a project with the given providers.hooks block and returns (exit code,
-	// stderr). files land 0o644; scripts land 0o755 — a hook's exec is a real executable now,
+	// stderr). files land 0o644; scripts land 0o755 — a hook's exec is a real executable,
 	// run directly (shebang, no shell).
 	setup := func(t *testing.T, hooksYAML string, files, scripts map[string]string) (string, int, string) {
 		t.Helper()
@@ -751,7 +751,7 @@ func TestRunWarningsGateWithUpdateNotice(t *testing.T) {
 
 	origConfirm := confirmProceed
 	t.Cleanup(func() { confirmProceed = origConfirm })
-	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { return false } // decline
+	confirmProceed = func(bool, *os.File, io.Writer, report.Style) bool { return false }
 
 	origResolve := resolveProviders
 	t.Cleanup(func() { resolveProviders = origResolve })
@@ -888,7 +888,7 @@ func TestRunAgentPositionalSelectsPi(t *testing.T) {
 	}
 	// The baseline is agent-neutral: claude's out-of-config-dir files (~/.claude.json and the
 	// macOS siblings) are claude's ConfigPaths, not embedded baseline rules, so `run pi` must
-	// expose none of them. (Guards the cross-agent leak this fix closed.)
+	// expose none of them.
 	if strings.Contains(out, ".claude.json") {
 		t.Errorf("`run pi` must not bind a claude path, but argv contains .claude.json:\n%s", out)
 	}

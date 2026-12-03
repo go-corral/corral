@@ -111,7 +111,6 @@ type hunk struct {
 
 // hunks groups a flat op sequence into unified-diff hunks with up to ctx lines of context.
 func hunks(ops []op, ctx int) []hunk {
-	// Index of every changed op.
 	var changed []int
 	for i, o := range ops {
 		if o.kind != opEqual {
@@ -122,7 +121,6 @@ func hunks(ops []op, ctx int) []hunk {
 		return nil
 	}
 
-	// Merge changed indices into ranges, padded by ctx and coalesced.
 	type span struct{ lo, hi int } // inclusive op indices
 	var spans []span
 	for _, idx := range changed {
@@ -140,12 +138,10 @@ func hunks(ops []op, ctx int) []hunk {
 		spans = append(spans, span{lo, hi})
 	}
 
-	// Running 1-based line numbers.
 	aLine, bLine := 1, 1
 	pos := 0
 	var out []hunk
 	for _, sp := range spans {
-		// Advance line counters over the ops before this span.
 		for ; pos < sp.lo; pos++ {
 			switch ops[pos].kind {
 			case opEqual:

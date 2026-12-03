@@ -102,7 +102,6 @@ func contains(s []string, want string) bool {
 	return false
 }
 
-// indexOf returns the index of v in s, or -1 if absent.
 func indexOf(s []string, v string) int {
 	for i, x := range s {
 		if x == v {
@@ -183,8 +182,8 @@ func TestBwrapArgvSetsLoaderEnv(t *testing.T) {
 func TestOverlayEmittedAfterBlockedMask(t *testing.T) {
 	spec := sandbox.SandboxSpec{
 		Mounts: []sandbox.Mount{
-			{Src: "/usr", ReadOnly: true}, // ordinary
-			{Src: "/host/cfg", Dst: "/home/u/.ssh/config", ReadOnly: true, Overlay: true}, // overlay
+			{Src: "/usr", ReadOnly: true},
+			{Src: "/host/cfg", Dst: "/home/u/.ssh/config", ReadOnly: true, Overlay: true},
 		},
 		BlockedPaths: []string{"/home/u/.ssh"},
 		Net:          sandbox.NetOpen,
@@ -560,8 +559,7 @@ func TestCompileLinuxBaselineBehavior(t *testing.T) {
 		t.Errorf("the Linux baseline currently uses no create rules; got %v", createDirs)
 	}
 
-	// No macOS-only path may leak into the Linux compile. (The /etc/* nodes are now
-	// both-arch, so they are intentionally not in this list.)
+	// No macOS-only path may leak into the Linux compile.
 	for _, bad := range []string{"/System", "/Library", "/private/var", "/dev/null", "/home/u/Library/Keychains"} {
 		if _, ok := findMount(mounts, bad); ok {
 			t.Errorf("macOS-only path %q must not appear in the Linux compile", bad)
@@ -583,7 +581,6 @@ func TestLinuxConformance(t *testing.T) {
 	if got := len(mounts) + len(symlinks); got != want {
 		t.Errorf("conformance: %d linux rules but %d compiled directives (mounts+symlinks)", want, got)
 	}
-	// A path must not compile to both a mount and a symlink.
 	seen := map[string]bool{}
 	for _, m := range mounts {
 		seen[m.Src] = true
@@ -669,8 +666,6 @@ func TestCompileCreateRule(t *testing.T) {
 	}
 }
 
-// TestCompileLinuxBaselineGolden pins the compiled Linux baseline (a
-// security-critical artifact) against testdata, using a fixed merged-/usr probe.
 // TestPrepareFileMaskStubBind exercises the block.files path: Prepare must create the
 // persistent ~/.cache/corral stub and turn each spec.BlockedFiles entry into a read-only
 // Overlay bind sourced from it, and Argv must emit those binds after the directory tmpfs

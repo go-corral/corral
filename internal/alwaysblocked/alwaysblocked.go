@@ -12,7 +12,6 @@ import (
 	"github.com/go-corral/corral/internal/pathutil"
 )
 
-// Entry is one always-blocked directory.
 type Entry struct {
 	Path string // "~/"-prefixed
 	What string // human-readable description
@@ -29,7 +28,6 @@ var Entries = []Entry{
 	{"~/.azure", "an Azure credentials directory"},
 }
 
-// Set is the list of always-blocked directories for one home directory.
 type Set struct{ dirs []string }
 
 // For returns the Set for home. It does not read the host.
@@ -62,12 +60,10 @@ func (s Set) MaskPaths() []string {
 	return out
 }
 
-// Without returns a copy of s without dir.
 func (s Set) Without(dir string) Set {
 	return Set{dirs: slices.DeleteFunc(slices.Clone(s.dirs), func(d string) bool { return d == dir })}
 }
 
-// Kind is the way a path overlaps an always-blocked directory.
 type Kind int
 
 const (
@@ -78,7 +74,6 @@ const (
 	ResolvesAbove       // p resolves, through a symlink, to a directory that contains the real path of one
 )
 
-// Overlap is the result of an overlap check.
 type Overlap struct {
 	Kind Kind
 	Dir  string // the always-blocked directory, ~-expanded

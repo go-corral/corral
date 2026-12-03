@@ -74,7 +74,6 @@ func firstOverlap(grantCands, roTargets []string) (string, bool) {
 	return "", false
 }
 
-// rollupWidth is the room a roll-up value has before LineMax.
 const rollupWidth = report.LineMax - report.RollupValueColumn + 1
 
 // fitPaths joins paths, home-abbreviated, so that the line and a " +N" count of the paths
@@ -101,7 +100,6 @@ func fitPaths(paths []string, home string, width int) (line string, hidden int) 
 	return line, 0
 }
 
-// pathsValue renders paths as a roll-up value: the paths that fit, then a dim "+N".
 func pathsValue(c report.Style, paths []string, home string) string {
 	line, hidden := fitPaths(paths, home, rollupWidth)
 	v := c.Blue + line + c.Reset
@@ -111,10 +109,8 @@ func pathsValue(c report.Style, paths []string, home string) string {
 	return v
 }
 
-// pathRun matches a run of characters that can form a path in free text.
 var pathRun = regexp.MustCompile(`(?:[A-Za-z0-9/._~+@%-]|[^\x00-\x7F])+`)
 
-// abbrevText applies abbrevHome to each path in a free-text status line.
 func abbrevText(s, home string) string {
 	return pathRun.ReplaceAllStringFunc(s, func(p string) string { return abbrevHome(p, home) })
 }
@@ -127,7 +123,6 @@ func bannerVersion(version string) string {
 	return version
 }
 
-// bannerInfo is the session state the run header shows.
 type bannerInfo struct {
 	version       string
 	home, workdir string
@@ -232,14 +227,12 @@ func writeTitle(w io.Writer, c report.Style, title, ctx string) {
 	fmt.Fprintln(w, c.Text(line))
 }
 
-// writeWarnings renders advisory warning lines.
 func writeWarnings(w io.Writer, c report.Style, warnings []string) {
 	for _, msg := range warnings {
 		c.Message(w, report.Attention, msg)
 	}
 }
 
-// lineWriter writes each complete line it receives as a message with glyph g.
 type lineWriter struct {
 	w   io.Writer
 	c   report.Style
@@ -267,7 +260,6 @@ func (l *lineWriter) Flush() {
 	}
 }
 
-// abbrevHome replaces a leading home component with ~ for display.
 func abbrevHome(p, home string) string {
 	if home == "" {
 		return p

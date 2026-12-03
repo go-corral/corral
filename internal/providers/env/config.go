@@ -57,5 +57,4 @@ func (c Config) Validate(coreReserved []string, allReserved map[string]bool) err
 	return nil
 }
 
-// isEnvName aliases spec.IsEnvName.
 var isEnvName = spec.IsEnvName

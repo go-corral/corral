@@ -209,7 +209,7 @@ func (l *Logger) sweepRetention(now time.Time) {
 }
 
 // Backups returns the log's rotated-backup files: its timestamped siblings (gzip'd or not),
-// excluding the live log and .lock. Listing is by directory read + prefix match.
+// excluding the live log and .lock.
 func Backups(logPath string) []string {
 	dir := filepath.Dir(logPath)
 	prefix := filepath.Base(logPath) + "."

@@ -11,7 +11,6 @@ import (
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
-// mustWriteFile creates a file (and parents) with some content.
 func mustWriteFile(t *testing.T, p string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

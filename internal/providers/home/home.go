@@ -22,7 +22,6 @@ type home struct {
 	dir string
 }
 
-// New builds the private-home provider rooted at the launcher-resolved dir.
 func New(dir string) spec.Provider { return &home{dir: dir} }
 
 func (h *home) Name() string { return "home" }

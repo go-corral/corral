@@ -27,8 +27,6 @@ type doctorArea struct {
 	checks  []health.Check
 }
 
-// cmdDoctor reports host readiness: the sandbox backend, config, agents, enabled
-// providers, environment overrides, and update state.
 func cmdDoctor(args []string, version string) int {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	backendFlag := fs.String("backend", "", "sandbox backend to check: bwrap or seatbelt (default: this OS's backend)")
@@ -123,7 +121,6 @@ func agentsArea(cfg *config.Config, cfgErr error, home string, homeErr error) do
 				Value: "cannot resolve home", Reason: homeErr.Error()})
 			continue
 		}
-		// The agent's own checks are listed under the agent's name.
 		for _, ch := range ag.Doctor(agents.StatusInput{Home: home, Host: host, Self: self}) {
 			ch.Label, ch.Value = name, ch.Label+" "+ch.Value
 			a.checks = append(a.checks, ch)
@@ -156,7 +153,6 @@ func doctorAgent(name string) agents.Agent {
 	return agents.LookupOrDefault(name)
 }
 
-// providersArea probes the host prerequisite of each enabled provider that has one.
 func providersArea(cfg *config.Config, cfgErr error, home string) doctorArea {
 	if cfgErr != nil {
 		return doctorArea{name: "providers", summary: "not checked (config invalid)"}
@@ -236,7 +232,6 @@ func updateArea(cfg *config.Config, cfgErr error, version, home string, homeErr 
 	return doctorArea{name: "update", summary: ch.Value, checks: []health.Check{ch}}
 }
 
-// stateGlyph is the status glyph of a check state.
 func stateGlyph(s health.State) report.Glyph {
 	switch s {
 	case health.Fail:
@@ -325,7 +320,6 @@ func rollupValue(c report.Style, a doctorArea, worst *health.Check, bad int) str
 	return c.Status(g) + " " + clip(c, worst.Label+" "+worst.Value, room) + c.Dim + more + c.Reset
 }
 
-// clip shortens s to n columns, marking the cut with an ellipsis.
 func clip(c report.Style, s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s

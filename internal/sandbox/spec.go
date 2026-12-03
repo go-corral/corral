@@ -21,7 +21,6 @@ const (
 	NetNone NetPolicy = "none"
 )
 
-// Mount is a bind mount of a host path into the sandbox.
 type Mount struct {
 	Src      string
 	Dst      string
@@ -35,7 +34,6 @@ type Mount struct {
 	Overlay bool
 }
 
-// Symlink is a symlink created inside the sandbox (e.g. /bin -> usr/bin).
 type Symlink struct {
 	Target string
 	Path   string
@@ -88,7 +86,6 @@ type LaunchPrep struct {
 	Chdir string
 }
 
-// Backend compiles a SandboxSpec into a concrete launch invocation.
 type Backend interface {
 	Name() string
 	Available() bool
@@ -132,7 +129,6 @@ func (s SandboxSpec) Environ() []string {
 	return env
 }
 
-// MountTarget is the in-sandbox path a mount lands at (Dst, or Src when empty).
 func MountTarget(m Mount) string {
 	if m.Dst != "" {
 		return m.Dst

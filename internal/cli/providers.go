@@ -17,7 +17,6 @@ import (
 // resolveProviders is replaceable so tests can prove dry runs never reach side-effecting Mint.
 var resolveProviders = providers.Resolve
 
-// launchDeps assembles the registry's host-input carrier for a launch.
 func launchDeps(cfg *config.Config, home string, host map[string]string, workDir string) registry.Deps {
 	dir, _ := cfg.Providers.Home.Dir(home, cfg.AgentConfigDir(home, host))
 	return registry.Deps{Home: home, Host: host, WorkDir: workDir, HomeDir: dir}
@@ -62,7 +61,6 @@ func newSession(home, project string) providers.Session {
 func sessionID() string {
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		// Fall back to pid alone; uniqueness is best-effort.
 		return fmt.Sprintf("%d", os.Getpid())
 	}
 	return fmt.Sprintf("%d-%s", os.Getpid(), hex.EncodeToString(b[:]))

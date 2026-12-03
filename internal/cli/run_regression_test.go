@@ -75,7 +75,6 @@ func TestShellQuoteControlChars(t *testing.T) {
 
 // An exec.ExitError with a non-zero status returns the child's code.
 func TestExitCodeNonzero(t *testing.T) {
-	// Test the actual exitCode by running a subprocess that exits with various codes.
 	for _, want := range []int{0, 1, 5, 42} {
 		t.Run(fmt.Sprintf("exit_%d", want), func(t *testing.T) {
 			cmd := exec.Command("sh", "-c", fmt.Sprintf("exit %d", want))
@@ -93,12 +92,9 @@ func TestExitCodeSignalMapping(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping signal test in short mode")
 	}
-	// This test sends actual signals, which may not work in all environments.
-	// Use sh -c 'kill -TERM $$' to send SIGTERM to the process
 	cmd := exec.Command("sh", "-c", "kill -TERM $$")
 	err := cmd.Run()
 	code := exitCode(err)
-	// SIGTERM is signal 15, so we expect 128 + 15 = 143
 	expectedCode := 128 + 15
 	if code != expectedCode {
 		t.Errorf("SIGTERM: got code %d, want %d (128 + 15)", code, expectedCode)

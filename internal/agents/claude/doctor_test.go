@@ -88,7 +88,6 @@ func TestClaudeDoctor(t *testing.T) {
 	}
 }
 
-// dropHook deletes one event's hooks from a settings.json.
 func dropHook(t *testing.T, path, event string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -109,7 +108,6 @@ func dropHook(t *testing.T, path, event string) {
 	}
 }
 
-// writeSettings writes raw bytes to <home>/.claude/settings.json, creating the dir.
 func writeSettings(t *testing.T, home, content string) {
 	t.Helper()
 	dir := filepath.Join(home, ".claude")

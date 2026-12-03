@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// TestUpdateCheckOnStartDefaultAndLayering verifies the update.checkOnStart default (true)
-// survives strict decode and layering: an empty config inherits true, a project layer can
-// override it to false, and a global layer can set it true.
 func TestUpdateCheckOnStartDefaultAndLayering(t *testing.T) {
 	dir := t.TempDir()
 	globalPath := filepath.Join(dir, "global.yml")
@@ -31,19 +28,16 @@ func TestUpdateCheckOnStartDefaultAndLayering(t *testing.T) {
 		return cfg
 	}
 
-	// Empty config: inherits the default true.
 	if !load().Update.CheckOnStart {
 		t.Error("empty config: CheckOnStart = false, want true (default)")
 	}
 
-	// Project layer explicitly disables it.
 	projFile := filepath.Join(projDir, ".corral.yml")
 	writeFile(projFile, "update:\n  checkOnStart: false\n")
 	if load().Update.CheckOnStart {
 		t.Error("project checkOnStart:false: CheckOnStart = true, want false")
 	}
 
-	// Global layer explicitly enables it, with the project override removed.
 	writeFile(globalPath, "update:\n  checkOnStart: true\n")
 	if err := os.Remove(projFile); err != nil {
 		t.Fatal(err)

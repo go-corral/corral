@@ -43,7 +43,6 @@ func SessionPath(pin string, cfg Config, stateDir, configDir string) string {
 	return Path(cfg, stateDir, configDir)
 }
 
-// LockPath is the flock file of the log at path.
 func LockPath(path string) string {
 	return path + ".lock"
 }

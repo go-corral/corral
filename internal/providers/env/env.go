@@ -5,8 +5,6 @@ package env
 
 import "strings"
 
-// AgentNotes returns the agent note that names the pinned variables, or nil when
-// set is empty.
 func AgentNotes(set []Var) []string {
 	if len(set) == 0 {
 		return nil
