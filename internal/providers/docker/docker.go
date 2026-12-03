@@ -19,7 +19,6 @@ type docker struct {
 	dockerCfg  string
 }
 
-// New builds the docker provider for the given home directory.
 func New(home string) spec.Provider {
 	cfg := ""
 	if home != "" {

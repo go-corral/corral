@@ -1,4 +1,3 @@
-# corral — Makefile
 #
 # GOTOOLCHAIN=local avoids silently fetching a different toolchain than the one
 # installed; CGO off builds a static binary. No GOPATH redirect is needed: inside the

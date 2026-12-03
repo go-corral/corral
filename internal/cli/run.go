@@ -239,7 +239,6 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 		return nil, fatalf(os.Stderr, "config invalid: %v", err)
 	}
 
-	// Resolve the program to run: the configured agent's binary on PATH, or -command to override.
 	commandBin := f.command
 	if commandBin == "" {
 		agent, ok := agents.Lookup(cfg.EffectiveAgent())
@@ -268,7 +267,6 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 	auditPath := audit.Path(cfg.Policy.Audit, trust.StateDir(f.home, host["XDG_STATE_HOME"]), agentConfigDir)
 	spec.SetEnv[sandbox.AuditPathEnvVar] = auditPath
 
-	// Activate the agent's in-process policy extension, if it ships one.
 	launchCfg := agentLaunch(cfg)
 	var extensionArgs []string
 	if len(launchCfg.ExtensionAsset) > 0 {
@@ -303,7 +301,6 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 	// Construct the backend and compute launch advisories before any mint. Written to stderr
 	// so --dry-run's argv stays pipeable.
 	backend := newBackend(backendKind, f.bwrap, cfg.Sandbox)
-	// Fold the resolved backend's model-facing notes into the sandbox env.
 	setBackendNotes(&spec, backend)
 	checks := sessionWarnings(cfg, backendKind, backend.ReadOnlyTargets(spec))
 	warnings := sectionWarnings
@@ -389,7 +386,6 @@ func planLaunch(f runFlags) (*launchPlan, int) {
 	}, 0
 }
 
-// cmdRun launches a coding agent inside the sandbox built from the effective config.
 func cmdRun(args []string, version string) int {
 	f, code, ok := parseRunFlags(args, version)
 	if !ok {
@@ -425,7 +421,6 @@ func buildSandboxArgv(backend sandbox.Backend, spec *sandbox.SandboxSpec, comman
 	return prep, argv, 0
 }
 
-// printDryRun prints the banner and the sandbox command of the plan without a launch.
 func printDryRun(p *launchPlan) int {
 	if err := p.preview.Apply(&p.spec, p.owners); err != nil {
 		return fatalf(os.Stderr, "providers: %v", err)
@@ -452,7 +447,6 @@ func printDryRun(p *launchPlan) int {
 	return 0
 }
 
-// launch shows the gate, mints the providers, starts the sidecar and supervises the agent.
 func launch(p *launchPlan) int {
 	// Registered before the teardown, so it runs after the session-end hooks.
 	defer p.hookLog.Flush()
@@ -560,7 +554,6 @@ func launch(p *launchPlan) int {
 		return fatalf(os.Stderr, "%s", p.backend.UnavailableHint())
 	}
 
-	// Resolve the sandbox launcher (argv[0]: bwrap or sandbox-exec) to an absolute path.
 	launcherAbs, err := exec.LookPath(argv[0])
 	if err != nil {
 		return fatalf(os.Stderr, "resolve %s path: %v", p.backend.Name(), err)
@@ -707,7 +700,6 @@ func teardownReporter(w io.Writer, c report.Style) func(string, error, string) {
 	}
 }
 
-// waitStatus maps a Wait error to the child's exit code and whether a signal killed it.
 func waitStatus(err error) (code int, signaled bool) {
 	if err == nil {
 		return 0, false
@@ -722,7 +714,6 @@ func waitStatus(err error) (code int, signaled bool) {
 	return fatalf(os.Stderr, "sandbox wait: %v", err), false
 }
 
-// exitCode maps a Wait error to a process exit code.
 func exitCode(err error) int {
 	code, _ := waitStatus(err)
 	return code
@@ -772,7 +763,6 @@ var confirmProceed = func(yes bool, in *os.File, out io.Writer, c report.Style) 
 	return promptYesNo(in, out, fmt.Sprintf("%sProceed past the warning(s) above? [y/N]%s ", c.Bold, c.Reset))
 }
 
-// promptYesNo writes the prompt, reads one line, and reports whether the reply was affirmative.
 // An `in` already a *bufio.Reader is used as-is.
 func promptYesNo(in io.Reader, out io.Writer, prompt string) bool {
 	fmt.Fprint(out, prompt)
@@ -784,7 +774,7 @@ func promptYesNo(in io.Reader, out io.Writer, prompt string) bool {
 	return confirmResponse(line)
 }
 
-// confirmResponse reports whether a prompt reply is affirmative. Default-no.
+// Default-no.
 func confirmResponse(line string) bool {
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

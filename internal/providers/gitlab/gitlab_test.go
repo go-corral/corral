@@ -701,7 +701,6 @@ func TestNewIgnoresWorkdirRemote(t *testing.T) {
 	if g.host != "gitlab.com" {
 		t.Errorf("host = %q, want gitlab.com (never inferred from a remote)", g.host)
 	}
-	// An explicit $GITLAB_HOST is used as before.
 	g2 := New(Config{}, map[string]string{"GITLAB_TOKEN": "glpat-x", "GITLAB_HOST": "env.example"}).(*gitlab)
 	if g2.host != "env.example" {
 		t.Errorf("explicit GITLAB_HOST must be used, got %q", g2.host)

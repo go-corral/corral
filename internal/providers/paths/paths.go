@@ -4,7 +4,6 @@ package paths
 
 import "github.com/go-corral/corral/internal/providers/spec"
 
-// AgentNotes returns one agent note per non-empty grant list.
 func AgentNotes(rw, ro []string) []string {
 	var notes []string
 	if len(rw) > 0 {

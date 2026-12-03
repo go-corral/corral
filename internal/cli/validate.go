@@ -36,7 +36,6 @@ type validateInput struct {
 	warnings []health.Check
 }
 
-// cmdValidate reports config validity and the effective policy without launching providers.
 func cmdValidate(args []string, version string) int {
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	profiles := addProfileFlags(fs)
@@ -87,8 +86,6 @@ func cmdValidate(args []string, version string) int {
 	return 0
 }
 
-// writeValidate prints the header with the verdict and the roll-up, then the warnings, the
-// blocked paths with --list, the settings, the path grants, and a pointer to doctor.
 func writeValidate(w io.Writer, c report.Style, v validateInput) {
 	cfg := v.cfg
 	pathText := func(p string) string { return reportText(abbrevHome(p, v.home)) }
@@ -270,7 +267,6 @@ func writeValidate(w io.Writer, c report.Style, v validateInput) {
 	fmt.Fprintln(w, c.Dim+"Config only. Run corral doctor to check this host."+c.Reset)
 }
 
-// trustStateText is the short approval state of a repo config layer.
 func trustStateText(st trust.State) string {
 	switch st {
 	case trust.StateApproved:

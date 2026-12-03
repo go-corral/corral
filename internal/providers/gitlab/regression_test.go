@@ -11,8 +11,6 @@ import (
 	"github.com/go-corral/corral/internal/providers/spec"
 )
 
-// --- GitLab Regression Tests ---
-
 // A revoke DELETE that returns 404 (token already gone or never existed) must be treated as
 // success — the credential is definitely gone.
 func TestGitlabRevoke404Success(t *testing.T) {

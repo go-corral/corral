@@ -177,8 +177,7 @@ func TestClaudeConfigPaths(t *testing.T) {
 
 // TestClaudeFootprint pins claude's static enforcement footprint the hook self-protects: the
 // ".claude" marker, the three merged settings kill-switch files (built from settingsFiles), and the
-// hooks/ subtree. The reason strings are load-bearing — they must stay byte-identical to what
-// corral gated before this became agent data.
+// hooks/ subtree.
 func TestClaudeFootprint(t *testing.T) {
 	fp := New().Footprint()
 	if fp.Dir != ".claude" || fp.DirReason != "Claude Code's config directory" {
@@ -205,7 +204,6 @@ func TestClaudeFootprint(t *testing.T) {
 	}
 }
 
-// containsLine reports whether any line contains sub. Shared by this package's report assertions.
 // checkValues returns the Value of each check.
 func checkValues(checks []health.Check) []string {
 	out := make([]string, len(checks))

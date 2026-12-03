@@ -294,7 +294,6 @@ func ProtectedSymlink(t *testing.T) (socket, link, other string) {
 	return socket, link, filepath.Join(dir, "other")
 }
 
-// AssertContains reports each of wants that src does not contain.
 func AssertContains(t *testing.T, name, src string, wants ...string) {
 	t.Helper()
 	for _, want := range wants {

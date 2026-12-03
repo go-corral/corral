@@ -88,7 +88,6 @@ func ErrNoDryRun(provider, detail string) error {
 	return fmt.Errorf("%s: cannot %s (no dry-run mode)", provider, detail)
 }
 
-// IsSocket reports whether path exists and is a unix socket.
 func IsSocket(path string) bool {
 	fi, err := os.Stat(path)
 	return err == nil && fi.Mode()&os.ModeSocket != 0
@@ -102,7 +101,6 @@ func IsRegular(path string) bool {
 
 const summarizeCap = 6
 
-// Summarize joins up to summarizeCap paths and counts the rest.
 func Summarize(paths []string) string {
 	if len(paths) <= summarizeCap {
 		return strings.Join(paths, ", ")
@@ -120,7 +118,6 @@ func SummarizeQuoted(paths []string) string {
 	return Summarize(q)
 }
 
-// IsEnvName reports whether s is a POSIX environment variable name.
 func IsEnvName(s string) bool {
 	if s == "" {
 		return false

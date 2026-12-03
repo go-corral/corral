@@ -52,13 +52,12 @@ func cmdHookSessionStart(args []string) int {
 	return runSessionStartHook(os.Stdin, os.Stdout)
 }
 
-// runSessionStartHook is cmdHookSessionStart with stdin/stdout injected for tests.
 func runSessionStartHook(stdin io.Reader, stdout io.Writer) int {
 	// Drain stdin so claude's write completes; bounded against hostile payloads.
 	_, _ = io.Copy(io.Discard, io.LimitReader(stdin, 1<<20))
 
 	if !sandbox.InsideCorral() {
-		return policy.ExitAllow // not sandboxed → say nothing
+		return policy.ExitAllow
 	}
 	return policy.WriteSessionStartContext(stdout, enforce.SystemNote(
 		runtime.GOOS, hookVersion, os.Getenv(sandbox.BackendNotesEnvVar), os.Getenv(sandbox.ProviderNotesEnvVar),
@@ -71,11 +70,10 @@ func cmdHookUserPromptSubmit(args []string) int {
 	return runUserPromptSubmitHook(os.Stdin, os.Stdout)
 }
 
-// runUserPromptSubmitHook is the testable core.
 func runUserPromptSubmitHook(stdin io.Reader, stdout io.Writer) int {
 	// Read the event (need session_id + prompt); bounded against hostile payloads.
 	data, _ := io.ReadAll(io.LimitReader(stdin, 1<<20))
-	ev, _ := policy.ParseEvent(data) // best-effort; the checks below are nil-safe
+	ev, _ := policy.ParseEvent(data)
 
 	// The prompt secret scan runs sandboxed or not. Soft warn-and-resubmit, keyed per prompt.
 	// When the policy cannot be evaluated, it scans for known credential formats only.
@@ -93,7 +91,7 @@ func runUserPromptSubmitHook(stdin io.Reader, stdout io.Writer) int {
 	}
 
 	if sandbox.InsideCorral() {
-		return policy.ExitAllow // properly sandboxed
+		return policy.ExitAllow
 	}
 	// Not sandboxed: CORRAL_PRESENCE_ACK silences the warning only (secret scan still ran).
 	if sandbox.PresenceAcked() {
@@ -112,7 +110,7 @@ func runUserPromptSubmitHook(stdin io.Reader, stdout io.Writer) int {
 	}
 	marker := presenceMarkerPath(sid)
 	if _, err := os.Stat(marker); err == nil {
-		return policy.ExitAllow // already warned this session → proceed
+		return policy.ExitAllow
 	}
 	// Best-effort: a failed write only risks warning again, never a block.
 	if f, err := os.OpenFile(marker, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600); err == nil {
@@ -121,7 +119,6 @@ func runUserPromptSubmitHook(stdin io.Reader, stdout io.Writer) int {
 	return policy.WriteUserPromptBlock(stdout, presenceWarning())
 }
 
-// presenceMarkerPath is the per-session marker under $TMPDIR.
 func presenceMarkerPath(sessionID string) string {
 	return filepath.Join(os.TempDir(), "corral-unsandboxed-"+enforce.SanitizeMarkerComponent(sessionID))
 }
@@ -152,7 +149,6 @@ func noteHooksDisabled(event string) {
 	})
 }
 
-// presenceWarning is the user-facing notice shown when claude was launched without `corral run`.
 func presenceWarning() string {
 	return strings.Join([]string{
 		"⚠  corral: this Claude session is NOT sandboxed — it was started without `corral run`.",
@@ -165,7 +161,6 @@ func presenceWarning() string {
 	}, "\n")
 }
 
-// stringSlice is a repeatable string flag.
 type stringSlice []string
 
 func (s *stringSlice) String() string { return fmt.Sprint([]string(*s)) }

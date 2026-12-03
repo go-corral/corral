@@ -2,7 +2,6 @@ package opencode
 
 import "github.com/go-corral/corral/internal/agents/spec"
 
-// Config is opencode's config-owned settings surface.
 type Config struct {
 	spec.Args `yaml:",inline"`
 }

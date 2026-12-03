@@ -103,7 +103,7 @@ func runGC(ctx context.Context, reapers []providers.Reaper, opts gcOptions, in i
 	if len(orphans) == 0 {
 		if len(errs) > 0 {
 			c.Message(out, report.Attention, "no orphaned resources")
-			return 1 // a reaper failed to report; surface as non-zero
+			return 1
 		}
 		c.Message(out, report.Ready, "no orphaned resources")
 		return 0
@@ -138,7 +138,6 @@ func runGC(ctx context.Context, reapers []providers.Reaper, opts gcOptions, in i
 	return code
 }
 
-// resources counts n of noun, pluralized.
 func resources(n int, noun string) string {
 	return fmt.Sprintf("%d %s%s", n, noun, plural(n, "", "s"))
 }

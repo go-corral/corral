@@ -35,18 +35,14 @@ type Hook struct {
 	Enabled *bool `yaml:"enabled"`
 }
 
-// IsEnabled reports whether the entry is active. nil defaults to enabled;
-// only an explicit `enabled: false` disables it.
 func (h Hook) IsEnabled() bool {
 	return h.Enabled == nil || *h.Enabled
 }
 
-// Enabled reports whether the provider does anything: any enabled entry in either map.
 func (c Config) Enabled() bool {
 	return countEnabled(c.PreStart) > 0 || countEnabled(c.PostEnd) > 0
 }
 
-// Validate checks every label and requires an executable for enabled entries.
 func (c Config) Validate() error {
 	for _, ev := range []struct {
 		name string
@@ -69,7 +65,6 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// Grants returns the `corral validate` summary of enabled hooks by event.
 func (c Config) Grants() string {
 	pre, post := countEnabled(c.PreStart), countEnabled(c.PostEnd)
 	noun := "session hooks"
@@ -79,7 +74,6 @@ func (c Config) Grants() string {
 	return fmt.Sprintf("runs %d pre-start / %d post-end host %s", pre, post, noun)
 }
 
-// FailurePolicy describes the configured hooks' failure behavior for validation reports.
 func (c Config) FailurePolicy() string {
 	required, optional := false, false
 	for _, h := range c.PreStart {

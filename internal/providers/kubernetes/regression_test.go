@@ -16,8 +16,6 @@ import (
 	"github.com/go-corral/corral/internal/providers/spec"
 )
 
-// --- Kubernetes Regression Tests ---
-
 // writeKubeconfig must create the directory 0o700 and the file 0o600 — a token-bearing
 // file must not be world-readable.
 func TestK8sWriteKubeconfigPerms(t *testing.T) {
@@ -29,7 +27,6 @@ func TestK8sWriteKubeconfigPerms(t *testing.T) {
 		t.Fatalf("writeKubeconfig: %v", err)
 	}
 
-	// Check directory perms (should be 0o700).
 	dirPath := filepath.Dir(kubeconfigPath)
 	dirInfo, err := os.Stat(dirPath)
 	if err != nil {
@@ -40,7 +37,6 @@ func TestK8sWriteKubeconfigPerms(t *testing.T) {
 		t.Errorf("kubeconfig dir perms should be 0o700, got 0o%o", dirPerms)
 	}
 
-	// Check file perms (should be 0o600).
 	fileInfo, err := os.Stat(kubeconfigPath)
 	if err != nil {
 		t.Fatalf("stat file: %v", err)
@@ -54,10 +50,10 @@ func TestK8sWriteKubeconfigPerms(t *testing.T) {
 // Input with no alphanumerics (all symbols) filters to 'x' (the fallback).
 func TestK8sSanitizeDNSEmpty(t *testing.T) {
 	testCases := []string{
-		"!!!",      // all symbols
-		"-_-",      // only dashes/underscores (invalid in DNS)
-		"---",      // only dashes
-		"@#$%^&*(", // hostile symbols
+		"!!!",
+		"-_-",
+		"---",
+		"@#$%^&*(",
 	}
 	for _, input := range testCases {
 		result := sanitizeDNS(input)
@@ -70,10 +66,10 @@ func TestK8sSanitizeDNSEmpty(t *testing.T) {
 // Input with no valid label characters (only symbols) filters to 'unknown' (the fallback).
 func TestK8sSanitizeLabelEmpty(t *testing.T) {
 	testCases := []string{
-		"!!!",  // all symbols
-		"@#$%", // hostile symbols
-		"---",  // only dashes (invalid as label)
-		"___",  // only underscores (invalid as label start/end)
+		"!!!",
+		"@#$%",
+		"---",
+		"___",
 	}
 	for _, input := range testCases {
 		result := spec.SanitizeLabel(input)
@@ -95,7 +91,7 @@ func TestK8sSanitizeLabelOverlong(t *testing.T) {
 // A 300-char assembled resource name exceeds the DNS-1123 subdomain limit of 253 and must
 // truncate to <=253 chars.
 func TestK8sResourceNameLimit(t *testing.T) {
-	input := strings.Repeat("a-", 150) // will be 300 chars (2*150)
+	input := strings.Repeat("a-", 150)
 	if len(input) <= 253 {
 		t.Fatalf("test setup: input must be > 253 chars, got %d", len(input))
 	}
@@ -103,11 +99,9 @@ func TestK8sResourceNameLimit(t *testing.T) {
 	if len(result) > 253 {
 		t.Errorf("resourceName result must be <=253 chars, got %d: %q", len(result), result)
 	}
-	// Verify truncation actually happened for over-long input.
 	if len(input) > 253 && len(result) >= len(input) {
 		t.Errorf("resourceName must truncate input of length %d to <=253 chars, but result has length %d", len(input), len(result))
 	}
-	// Result should still be a valid DNS name (no trailing dashes).
 	if strings.HasSuffix(result, "-") {
 		t.Errorf("resourceName must trim trailing dashes, got %q", result)
 	}
@@ -140,7 +134,6 @@ func TestK8sBuildKubeconfigInsecureCluster(t *testing.T) {
 		Host: "http://api.example:6443",
 		TLSClientConfig: rest.TLSClientConfig{
 			Insecure: true,
-			// No CAData, no CAFile
 		},
 	}
 
@@ -153,7 +146,6 @@ func TestK8sBuildKubeconfigInsecureCluster(t *testing.T) {
 		t.Fatalf("buildKubeconfig insecure: %v", err)
 	}
 
-	// Parse and verify InsecureSkipTLSVerify is set.
 	cfg, err := clientcmd.Load(kubeconfig)
 	if err != nil {
 		t.Fatalf("parse kubeconfig: %v", err)
@@ -177,13 +169,11 @@ func TestK8sApplyClusterRoleBindingIdempotent(t *testing.T) {
 	k, cs := fakeK8s(t, cfg, crb1)
 	ctx := context.Background()
 
-	// Applying the same CRB again should return nil (already exists with same roleRef).
 	err := k.applyClusterRoleBinding(ctx, cs, crb1)
 	if err != nil {
 		t.Errorf("applying an identical CRB should succeed idempotently, got %v", err)
 	}
 
-	// Should still have exactly one CRB.
 	crbs, _ := cs.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{})
 	if len(crbs.Items) != 1 {
 		t.Errorf("should have 1 CRB after idempotent apply, got %d", len(crbs.Items))
@@ -205,7 +195,6 @@ func TestK8sApplyRoleBindingConflict(t *testing.T) {
 	k, cs := fakeK8s(t, cfg, oldRB, nsObj)
 	ctx := context.Background()
 
-	// Try to apply a new RoleBinding with the same name but different roleRef.
 	newRB := &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-rb", Namespace: ns},
 		RoleRef:    rbacv1.RoleRef{APIGroup: "rbac.authorization.k8s.io", Kind: "Role", Name: "new-role"},
@@ -217,7 +206,6 @@ func TestK8sApplyRoleBindingConflict(t *testing.T) {
 		t.Errorf("applyRoleBinding conflict resolution: %v", err)
 	}
 
-	// The RoleBinding should be replaced with the new one.
 	rb, _ := cs.RbacV1().RoleBindings(ns).Get(ctx, "test-rb", metav1.GetOptions{})
 	if rb.RoleRef.Name != "new-role" {
 		t.Errorf("RoleBinding should be replaced with new roleRef, got %q", rb.RoleRef.Name)

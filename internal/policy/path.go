@@ -16,14 +16,12 @@ import (
 // FS is the filesystem that event paths name. In a corral session it is the sandbox's view,
 // which can differ from the host's, for example in a private /tmp.
 type FS interface {
-	// EvalSymlinks is filepath.EvalSymlinks.
 	EvalSymlinks(path string) (string, error)
 	// ReadRegular reads at most limit bytes of path. It reads nothing and reports regular
 	// false when path, without following a final symlink, is not a regular file.
 	ReadRegular(path string, limit int64) (data []byte, regular bool, err error)
 }
 
-// OSFS is the filesystem of this process.
 type OSFS struct{}
 
 func (OSFS) EvalSymlinks(path string) (string, error) { return filepath.EvalSymlinks(path) }
@@ -59,7 +57,6 @@ func Canonicalize(p, cwd string) (string, error) {
 	return CanonicalizeIn(OSFS{}, p, cwd)
 }
 
-// CanonicalizeIn is Canonicalize in fsys.
 func CanonicalizeIn(fsys FS, p, cwd string) (string, error) {
 	abs, err := lexicalAbs(p, cwd)
 	if err != nil {

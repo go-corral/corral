@@ -85,7 +85,6 @@ func (agent) ReservedEnv() []string {
 	}
 }
 
-// Doctor reports whether corral's policy hook is registered in claude's settings.json.
 func (c agent) Doctor(in spec.StatusInput) []health.Check {
 	path := filepath.Join(c.ConfigDir(in.Home, in.Host), "settings.json")
 	hooks := health.Check{State: health.Warn, Label: "hooks", Fix: "corral sync claude"}
@@ -119,8 +118,6 @@ func (c agent) Doctor(in spec.StatusInput) []health.Check {
 	return []health.Check{hooks}
 }
 
-// Sync registers (or previews when in.DryRun) corral's policy hook in claude's settings.json.
-// With in.Remove it de-registers instead.
 func (c agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 	st, err := c.syncState(in)
 	if err != nil {

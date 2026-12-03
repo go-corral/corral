@@ -44,5 +44,4 @@ type Mach struct {
 	Allow  []string `yaml:"allow"`
 }
 
-// Strict reports whether the deny-default strict mach-lookup posture is selected.
 func (m Mach) Strict() bool { return m.Lookup == "strict" }

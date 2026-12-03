@@ -315,16 +315,13 @@ func shannonEntropy(s []byte) float64 {
 	return e
 }
 
-// ScanResponseBytes scans tool-response bytes for secret material. Used by the PostToolUse ingress
-// scan to withhold a secret-bearing MCP response from the model.
 func ScanResponseBytes(data []byte, entropyThreshold float64) (SecretKind, bool) {
 	res, hit := scanSecrets(data, entropyThreshold)
 	return res.kind, hit
 }
 
 // ScanPromptText scans a user prompt for secret material. It caps the scanned bytes so a huge
-// pasted prompt cannot dominate the hook. Used by the UserPromptSubmit hook to warn before a
-// pasted credential reaches the model provider.
+// pasted prompt cannot dominate the hook.
 func ScanPromptText(text []byte, entropyThreshold float64, maxScanBytes int64) (SecretKind, bool) {
 	res, hit := scanSecrets(capForScan(text, maxScanBytes), entropyThreshold)
 	return res.kind, hit

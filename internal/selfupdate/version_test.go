@@ -14,9 +14,9 @@ func TestCompare(t *testing.T) {
 		{"1.2.3", "1.2.4", -1, true},
 		{"1.3.0", "1.2.9", 1, true},
 		{"2.0.0", "1.9.9", 1, true},
-		{"1.2", "1.2.0", 0, true},   // missing patch defaults to 0
-		{"1", "1.0.0", 0, true},     // missing minor+patch default to 0
-		{"0.3.0", "0.3.0", 0, true}, // the current corral series
+		{"1.2", "1.2.0", 0, true}, // missing patch defaults to 0
+		{"1", "1.0.0", 0, true},   // missing minor+patch default to 0
+		{"0.3.0", "0.3.0", 0, true},
 		// Build metadata does not affect precedence (SemVer §10).
 		{"1.2.3+abc", "1.2.3+def", 0, true},
 		// Pre-release ranks below the released version (SemVer §11).

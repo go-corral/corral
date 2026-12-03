@@ -85,9 +85,8 @@ func TestMatchAIIgnoreGlobstarSemantics(t *testing.T) {
 }
 
 // A repo-supplied pattern must not be able to stall the matcher: the hook runs it on
-// every tool call and the launcher runs it once per walked file (up to WalkCap). The
-// original recursion was exponential in the number of `**` segments — the first case
-// below took ~27s. The bound is deliberately generous: this is a blowup detector, not a
+// every tool call and the launcher runs it once per walked file (up to WalkCap).
+// The bound is deliberately generous: this is a blowup detector, not a
 // benchmark.
 func TestMatchAIIgnoreNoBacktrackingBlowup(t *testing.T) {
 	deepPath := "/repo/" + strings.TrimSuffix(strings.Repeat("a/", 30), "/")

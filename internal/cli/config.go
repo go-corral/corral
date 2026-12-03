@@ -17,7 +17,6 @@ import (
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
-// envMap snapshots the process environment as a map.
 func envMap() map[string]string {
 	environ := os.Environ()
 	m := make(map[string]string, len(environ))
@@ -45,7 +44,6 @@ func loadConfig(profiles []string) (*config.Config, []config.Source, error) {
 	})
 }
 
-// sessionProfiles parses sandbox.ProfilesEnvVar.
 func sessionProfiles() ([]string, error) {
 	v := os.Getenv(sandbox.ProfilesEnvVar)
 	if v == "" {
@@ -125,7 +123,6 @@ func applyConfigSections(spec *sandbox.SandboxSpec, cfg *config.Config, home, wo
 	return owners, notices, warnings
 }
 
-// appendUnique appends the entries of add not already present in dst (order kept).
 func appendUnique(dst, add []string) []string {
 	seen := make(map[string]bool, len(dst))
 	for _, s := range dst {

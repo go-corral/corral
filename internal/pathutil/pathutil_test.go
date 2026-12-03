@@ -13,17 +13,17 @@ func TestAtOrUnder(t *testing.T) {
 		p, dir string
 		want   bool
 	}{
-		{"/a/b", "/a/b", true},                      // equal: at-or-under is inclusive
-		{"/a/b/c", "/a/b", true},                    // properly nested
-		{"/a/b/sub/dir", "/a/b", true},              // multi-level nesting
+		{"/a/b", "/a/b", true},
+		{"/a/b/c", "/a/b", true},
+		{"/a/b/sub/dir", "/a/b", true},
 		{"/a/bx", "/a/b", false},                    // prefix match but not a path boundary
 		{"/usr-local/bin", "/usr", false},           // prefix is not a path boundary
 		{"/home/alice-admin", "/home/alice", false}, // prefix but not nested
-		{"/home/alice/x", "/home/alice", true},      // properly nested
-		{"/a", "/a/b", false},                       // parent of dir, not under it
-		{"/anything", "/", true},                    // everything is under root
-		{"/", "/", true},                            // root is under itself
-		{"/usr/bin", "/", true},                     // nested under root
+		{"/home/alice/x", "/home/alice", true},
+		{"/a", "/a/b", false},
+		{"/anything", "/", true},
+		{"/", "/", true},
+		{"/usr/bin", "/", true},
 	} {
 		if got := AtOrUnder(tc.p, tc.dir); got != tc.want {
 			t.Errorf("AtOrUnder(%q, %q) = %v, want %v", tc.p, tc.dir, got, tc.want)
@@ -66,8 +66,8 @@ func TestResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	abs := filepath.Join(dir, "abs")   // absolute target
-	rel := filepath.Join(dir, "rel")   // relative target
+	abs := filepath.Join(dir, "abs")
+	rel := filepath.Join(dir, "rel")
 	chain := filepath.Join(dir, "two") // link -> link -> real
 	for _, l := range []struct{ path, target string }{
 		{abs, real}, {rel, "real"}, {chain, "abs"},
@@ -113,15 +113,15 @@ func TestUnder(t *testing.T) {
 		p, dir string
 		want   bool
 	}{
-		{"/a/b", "/a/b", false},             // equal: strictly-under is exclusive
-		{"/a/b/c", "/a/b", true},            // properly nested
+		{"/a/b", "/a/b", false}, // equal: strictly-under is exclusive
+		{"/a/b/c", "/a/b", true},
 		{"/a/bx", "/a/b", false},            // prefix match but not a path boundary
 		{"/usr-local/bin", "/usr", false},   // substring false-positive guard
 		{"/Users/u/proj", "/Users/u", true}, // seatbelt's $HOME-internal case
-		{"/Users/u", "/Users/u", false},     // equal is not under
-		{"/Users/other", "/Users/u", false}, // sibling, not under
-		{"/foo", "/", true},                 // under root
-		{"/", "/", false},                   // root is not strictly under itself
+		{"/Users/u", "/Users/u", false},
+		{"/Users/other", "/Users/u", false},
+		{"/foo", "/", true},
+		{"/", "/", false},
 	} {
 		if got := Under(tc.p, tc.dir); got != tc.want {
 			t.Errorf("Under(%q, %q) = %v, want %v", tc.p, tc.dir, got, tc.want)

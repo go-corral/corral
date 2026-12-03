@@ -26,7 +26,6 @@ var commands = []struct{ name, desc, note string }{
 	{"version", "Print the version", ""},
 }
 
-// writeUsage prints the help text.
 func writeUsage(w io.Writer, c report.Style) {
 	writeTitle(w, c, "corral", "sandbox claude or pi and enforce policy on their tool calls")
 	fmt.Fprintln(w)
@@ -79,7 +78,6 @@ func Main(args []string, version string) int {
 	}
 }
 
-// fatalf prints an error line to w and returns exit code 1.
 func fatalf(w io.Writer, format string, a ...any) int {
 	report.StyleOf(w).Message(w, report.Blocked, fmt.Sprintf(format, a...))
 	return 1
@@ -98,7 +96,6 @@ func parseFlags(fs *flag.FlagSet, args []string) (code int, ok bool) {
 	}
 }
 
-// addProfileFlags registers the repeatable --profile/-p flag.
 func addProfileFlags(fs *flag.FlagSet) *stringSlice {
 	var v stringSlice
 	fs.Var(&v, "profile", "config profile to overlay (repeatable; later profiles win)")

@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// sshRule builds a BlockedPathRule rooted at <home>/.ssh, canonicalized.
 func sshRule(t *testing.T, home string) *BlockedPathRule {
 	t.Helper()
 	root, err := Canonicalize(filepath.Join(home, ".ssh"), "")

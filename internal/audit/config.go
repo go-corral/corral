@@ -20,8 +20,8 @@ type Config struct {
 }
 
 const (
-	DefaultAuditRotateInterval = 7 * 24 * time.Hour      // 1w
-	DefaultAuditRetention      = 6 * 30 * 24 * time.Hour // 6mo
+	DefaultAuditRotateInterval = 7 * 24 * time.Hour
+	DefaultAuditRetention      = 6 * 30 * 24 * time.Hour
 )
 
 func (a Config) EffectiveRotateInterval() time.Duration {

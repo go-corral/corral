@@ -8,7 +8,6 @@ type Config struct {
 	Optional bool `yaml:"optional"`
 }
 
-// Grants describes what enabling docker adds.
 func (c Config) Grants() string {
 	return "docker daemon socket + ~/.docker"
 }

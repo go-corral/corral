@@ -29,7 +29,7 @@ const (
 	// versus maxContribBytes on what corral reads. The destination is an execve environment entry, capped at
 	// MAX_ARG_STRLEN (128 KiB); without the bound a large contribution surfaces as a cryptic backend
 	// E2BIG instead of an attributed hook failure here.
-	maxContribPayloadBytes = 64 << 10 // 64 KiB
+	maxContribPayloadBytes = 64 << 10
 )
 
 type hooks struct {
@@ -37,11 +37,9 @@ type hooks struct {
 	agent string
 	// run executes one prepared command — a seam: New wires cmd.Run; tests swap it to capture the
 	// *exec.Cmd or inject stdout without exec'ing a real script.
-	run func(*exec.Cmd) error
-	// present is the launcher-injected preStart presenter (see Presenter).
+	run     func(*exec.Cmd) error
 	present Presenter
-	// log receives corral's attribution lines, one per line.
-	log io.Writer
+	log     io.Writer
 }
 
 // Presenter renders a preStart hook's captured stderr. The launcher (internal/cli) injects it,

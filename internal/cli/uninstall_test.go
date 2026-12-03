@@ -12,8 +12,6 @@ import (
 	"github.com/go-corral/corral/internal/trust"
 )
 
-// --- helpers ---
-
 // uninstallEnv isolates HOME + the config/state dirs (isolateConfigEnv) and additionally clears
 // the agent relocators, so every path `corral uninstall` resolves lands under the temp home even
 // when the developer's real environment relocates an agent's config dir.
@@ -166,8 +164,6 @@ func mustContain(t *testing.T, out string, wants ...string) {
 	}
 }
 
-// --- manifest (read-only) ---
-
 // A bare `corral uninstall` reports every part of the footprint — and deletes nothing.
 func TestUninstallManifestReportsFootprintAndDeletesNothing(t *testing.T) {
 	home := t.TempDir()
@@ -224,8 +220,6 @@ func TestUninstallManifestPristineHome(t *testing.T) {
 		t.Errorf("pristine home must not report registered enforcement, got:\n%s", out)
 	}
 }
-
-// --- --apply ---
 
 // `--apply --yes` performs every phase: it de-registers both agents, deletes the cache wholesale
 // (the sandbox-private homes included — they are scratch state), drops the state dir and the
@@ -389,8 +383,6 @@ func TestUninstallDeletesBackupsWithoutLiveLog(t *testing.T) {
 	mustNotExist(t, other+".20260102T000000Z", seed.AuditLegacyOld, seed.AuditLegacy+".lock", seed.StateDir)
 }
 
-// --- degradation ---
-
 // An invalid global config must not block the uninstall: the manifest warns and falls back to
 // corral's default locations (exit 0), and --apply skips only the gc phase — whose reaper
 // selection needs the config — with a nonzero exit, while every local phase still runs.
@@ -422,8 +414,6 @@ func TestUninstallInvalidGlobalConfigDegrades(t *testing.T) {
 	mustNotExist(t, seed.Presence, seed.UpdateFile, seed.Home, seed.HomeKeyed,
 		seed.StateDir, seed.AuditLog, seed.AuditLegacy)
 }
-
-// --- flag validation ---
 
 // The destructive modifier is refused without --apply rather than silently accepted.
 func TestUninstallModifiersRequireApply(t *testing.T) {

@@ -20,7 +20,7 @@ func TestAtomicWriteCreateTempFails(t *testing.T) {
 		t.Fatalf("failed to chmod temp dir: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = os.Chmod(readOnlyDir, 0o755) // restore for cleanup
+		_ = os.Chmod(readOnlyDir, 0o755)
 	})
 
 	err := atomicWrite(target, data, 0o644)
@@ -33,7 +33,6 @@ func TestAtomicWriteCreateTempFails(t *testing.T) {
 		t.Errorf("target file should not exist after CreateTemp failure, got: %v", statErr)
 	}
 
-	// No temp files should be left behind.
 	entries, _ := os.ReadDir(readOnlyDir)
 	for _, e := range entries {
 		if e.Name() != "." && e.Name() != ".." {
@@ -71,7 +70,6 @@ func TestAtomicWriteWriteFails(t *testing.T) {
 		t.Errorf("target should still be a directory")
 	}
 
-	// Verify no temp files are left behind in the parent directory.
 	entries, _ := os.ReadDir(targetDir)
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), ".corral-settings-") && strings.HasSuffix(e.Name(), ".tmp") {
@@ -103,7 +101,6 @@ func TestAtomicWriteSyncSucceeds(t *testing.T) {
 		t.Errorf("file permissions not set correctly: got %o, want 0o644", info.Mode())
 	}
 
-	// No temp files should be left behind.
 	entries, _ := os.ReadDir(targetDir)
 	if len(entries) != 1 {
 		t.Errorf("unexpected extra files in target dir: got %d entries, want 1", len(entries))
@@ -157,7 +154,6 @@ func TestAtomicWriteRenameFails(t *testing.T) {
 		t.Errorf("target should still be a directory after failed Rename")
 	}
 
-	// Verify no temp files are left behind.
 	entries, _ := os.ReadDir(targetDir)
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), ".corral-settings-") && strings.HasSuffix(e.Name(), ".tmp") {
@@ -200,7 +196,6 @@ func TestAtomicWriteCleansTempOnFailure(t *testing.T) {
 		t.Fatal("expected error from atomicWrite")
 	}
 
-	// Verify no temp files are left behind in the parent directory.
 	entries, _ := os.ReadDir(targetDir)
 	tempCount := 0
 	for _, e := range entries {

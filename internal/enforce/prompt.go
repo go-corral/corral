@@ -23,7 +23,6 @@ func PromptSecretWarn(ev *policy.HookEvent, entropy float64, aud policy.AuditFun
 	if !hit {
 		return policy.ExitAllow, false
 	}
-	// Resubmit-once per distinct prompt.
 	marker := PromptSecretMarkerPath(ev.SessionID, ev.Prompt)
 	if _, err := os.Stat(marker); err == nil {
 		return policy.ExitAllow, true

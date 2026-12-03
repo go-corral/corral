@@ -101,7 +101,6 @@ type kubeconfigs struct {
 	unreadable map[string]string
 }
 
-// collectKubeconfigs gates the kubeconfigs of the enabled clusters.
 func collectKubeconfigs(cfg *config.Config, workdir, privHome string) kubeconfigs {
 	var enabled []kubernetes.ResolvedCluster
 	for _, c := range cfg.Providers.Kubernetes.EffectiveClusters() {
@@ -172,7 +171,6 @@ func (k kubeconfigs) approved() map[string]string {
 	return out
 }
 
-// sortedAttrPaths returns the attributed executable paths in stable order for rendering.
 func (h hookExecs) sortedAttrPaths() []string {
 	paths := make([]string, 0, len(h.attr))
 	for p := range h.attr {
@@ -224,7 +222,7 @@ func checkRepoConfigTrust(sources []config.Source, execs hookExecs, kubes kubeco
 	cfgEntries := trustEntries(sources)
 	all := append(append(append([]trust.Entry{}, cfgEntries...), execs.entries...), kubes.entries...)
 	if len(all) == 0 {
-		return true // nothing to gate
+		return true
 	}
 	store, err := trustStore()
 	if err != nil {
@@ -233,10 +231,9 @@ func checkRepoConfigTrust(sources []config.Source, execs hookExecs, kubes kubeco
 	}
 	pending := store.Pending(all)
 	if len(pending) == 0 {
-		return true // everything already approved
+		return true
 	}
 
-	// Split for rendering: config files first, then hook executables, then kubeconfigs.
 	var cfgPending, execPending, kubePending []trust.Result
 	for _, p := range pending {
 		_, isExec := execs.attr[p.Path]
@@ -273,7 +270,7 @@ func checkRepoConfigTrust(sources []config.Source, execs hookExecs, kubes kubeco
 	return true
 }
 
-// trustStates returns the approval state of each trust entry. Best-effort.
+// trustStates returns the approval state of each trust entry.
 func trustStates(entries []trust.Entry) map[string]trust.State {
 	if len(entries) == 0 {
 		return nil
@@ -367,7 +364,6 @@ func writeTrustDryRunNote(out io.Writer, c report.Style, sources []config.Source
 	writePendingRows(out, c, pending, gatedAttr(execs, kubes))
 }
 
-// gatedAttr merges the attribution maps of the hook executables and the kubeconfigs.
 func gatedAttr(execs hookExecs, kubes kubeconfigs) map[string]string {
 	attr := maps.Clone(kubes.attr)
 	if attr == nil {
@@ -377,7 +373,6 @@ func gatedAttr(execs hookExecs, kubes kubeconfigs) map[string]string {
 	return attr
 }
 
-// pendingState renders a trust.Result's state for the pending lists.
 func pendingState(p trust.Result) string {
 	if p.State == trust.StateChanged {
 		return "changed"
@@ -393,7 +388,6 @@ func writePendingRows(out io.Writer, c report.Style, pending []trust.Result, att
 	}
 }
 
-// writeTrustPending lists what the gate is stopping on.
 func writeTrustPending(out io.Writer, c report.Style, cfgPending, execPending, kubePending []trust.Result, attr map[string]string) {
 	subjects := make([]string, 0, 3)
 	if len(cfgPending) > 0 {

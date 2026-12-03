@@ -11,7 +11,7 @@ import (
 // `...removed.\n\nghp_…`: the byte immediately before the token is the 'n' of the `\n`
 // escape into a word character, defeating the leading \b anchor in every known-format regex,
 // letting a token embedded in a tool response slip past the PostToolUse ingress scan (a
-// fail-open). scanSecrets now also scans a backslash-decoded copy.
+// fail-open).
 //
 // Fixtures build the token prefixes at runtime (concatenation) so no contiguous live
 // credential sits in this source file — the scanner would otherwise block reading it.

@@ -66,7 +66,6 @@ func TestResolveKind(t *testing.T) {
 	if _, err := ResolveKind("bogus"); err == nil {
 		t.Error("ResolveKind(\"bogus\"): want error")
 	}
-	// Empty override defers to the OS default; it must agree with DefaultKind.
 	got, gerr := ResolveKind("")
 	want, werr := DefaultKind()
 	if got != want || (gerr == nil) != (werr == nil) {

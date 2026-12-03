@@ -32,7 +32,6 @@ func SystemNote(goos, version, backendNotes, providerNotes string) string {
 	return strings.Join(lines, "\n")
 }
 
-// appendNoteBullets appends each non-blank line of raw as a "- " bullet.
 func appendNoteBullets(lines []string, raw string) []string {
 	for _, ln := range strings.Split(raw, "\n") {
 		if ln = strings.TrimSpace(ln); ln == "" {

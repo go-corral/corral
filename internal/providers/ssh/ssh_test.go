@@ -31,7 +31,6 @@ func writeSSHFile(t *testing.T, path, content string) {
 	}
 }
 
-// findMount returns the first mount whose Dst equals dst, or nil.
 func findMount(ms []sandbox.Mount, dst string) *sandbox.Mount {
 	for i := range ms {
 		if ms[i].Dst == dst {
@@ -286,7 +285,7 @@ func TestSSHMintSkipsNonRegularInclude(t *testing.T) {
 func TestSSHMintIncludeCycleTerminates(t *testing.T) {
 	home := sshHome(t)
 	cfg := filepath.Join(home, ".ssh", "config")
-	writeSSHFile(t, cfg, "Include config\nHost self\n") // includes itself
+	writeSSHFile(t, cfg, "Include config\nHost self\n")
 	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)

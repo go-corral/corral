@@ -93,8 +93,6 @@ func TestAIIgnoreMaskHookParity(t *testing.T) {
 	}
 }
 
-// --- Mask ---
-
 func TestMaskContributesMasksAndNote(t *testing.T) {
 	repo := t.TempDir()
 	writeIgnoreFile(t, filepath.Join(repo, ".aiignore"), "secrets/\n")

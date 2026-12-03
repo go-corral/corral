@@ -14,7 +14,6 @@ import (
 	"github.com/go-corral/corral/internal/selfupdate"
 )
 
-// cmdUpdate checks for, and (unless --check) installs, a newer corral release in place.
 func cmdUpdate(args []string, version string) int {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	var (

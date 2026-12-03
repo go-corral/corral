@@ -7,7 +7,7 @@ import (
 
 // Relative paths in security-relevant fields must be rejected at load time: a
 // relative path would silently fail to block or mount anything inside the
-// sandbox (fail-open). These guard the validation added for that bypass.
+// sandbox (fail-open).
 
 func TestRelativeBlockedPathsRejected(t *testing.T) {
 	_, _, err := loadFrom(t, "/home/u", "providers: {block: {directories: [relative/secret, ./data]}}", "", "")

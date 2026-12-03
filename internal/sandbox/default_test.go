@@ -39,7 +39,6 @@ func TestDefaultSpecMasksSecretsAndMountsProject(t *testing.T) {
 	if !projRW {
 		t.Errorf("project dir must be a read-write mount; got %v", spec.Mounts)
 	}
-	// Allowlisted, host-set var is forwarded.
 	if spec.SetEnv["TERM"] != "xterm" {
 		t.Errorf("passthrough TERM not forwarded: %v", spec.SetEnv)
 	}
@@ -93,7 +92,6 @@ func TestDefaultSpecEmptyAgentConfigDir(t *testing.T) {
 	if got := spec.Tokens["AGENT_CONFIG_DIR"]; got != "" {
 		t.Errorf("unset AgentConfigDir must leave the token empty (no ~/.claude fallback); got %q", got)
 	}
-	// The empty token must cause a rule referencing it to be skipped.
 	if _, ok := ExpandPath("$AGENT_CONFIG_DIR/state", spec.Tokens); ok {
 		t.Error("a baseline rule referencing an empty $AGENT_CONFIG_DIR must be skipped")
 	}
@@ -120,7 +118,6 @@ func TestDefaultSpecMergesAgentEnv(t *testing.T) {
 	if got := spec.SetEnv[SandboxEnvVar]; got != "1" {
 		t.Errorf("corral marker must win over AgentEnv (set last); got %q", got)
 	}
-	// Empty/nil AgentEnv contributes nothing.
 	bare := DefaultSpec(DefaultParams{Home: home, ProjectDir: proj})
 	if _, ok := bare.SetEnv["ENABLE_CLAUDEAI_MCP_SERVERS"]; ok {
 		t.Error("with no AgentEnv the sandbox env must carry no agent vars")
@@ -163,7 +160,6 @@ func TestDefaultSpecSandboxHomeRedirect(t *testing.T) {
 		t.Errorf("baseline HOME token = %q, want the REAL home %q (symlink targets must stay allowed)", spec.Tokens["HOME"], realHome)
 	}
 
-	// Default (no SandboxHome) keeps HOME == the real home.
 	def := DefaultSpec(DefaultParams{Home: realHome, ProjectDir: realHome + "/proj"})
 	if def.SetEnv["HOME"] != realHome {
 		t.Errorf("without SandboxHome, HOME must default to the real home; got %q", def.SetEnv["HOME"])

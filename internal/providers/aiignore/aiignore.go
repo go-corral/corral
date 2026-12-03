@@ -99,7 +99,6 @@ func Mask(workDir string, sources []string) Masks {
 	return Masks{Dirs: dirs, Files: files, Status: status, AgentNotes: []string{note}}
 }
 
-// baseNames maps discovered source paths to their filenames for terse display.
 func baseNames(paths []string) []string {
 	out := make([]string, len(paths))
 	for i, p := range paths {

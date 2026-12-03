@@ -176,7 +176,6 @@ func TestApplyRejectsProviderEnvClaimingControlMarkers(t *testing.T) {
 	}
 }
 
-// logTeardown records each teardown report as one line.
 func logTeardown(buf *strings.Builder) func(string, error, string) {
 	return func(provider string, err error, hint string) {
 		if err != nil {
@@ -799,7 +798,6 @@ func TestApplyAttributionFromOwners(t *testing.T) {
 	}
 }
 
-// cancelAndFail cancels the launch context inside Mint and then errors.
 type cancelAndFail struct{ cancel context.CancelFunc }
 
 func (c *cancelAndFail) Name() string                   { return "cancel-and-fail" }
@@ -943,7 +941,6 @@ func TestResolvePreviewFailsClosedOnUnavailableRequired(t *testing.T) {
 	}
 }
 
-// findMount returns the first mount whose Dst equals dst, or nil.
 func findMount(ms []sandbox.Mount, dst string) *sandbox.Mount {
 	for i := range ms {
 		if ms[i].Dst == dst {

@@ -11,15 +11,12 @@ import (
 	"github.com/go-corral/corral/internal/providers/spec"
 )
 
-// --- SSH Regression Tests ---
-
 // A forbidden root that is itself a symlink must still be caught: isForbidden compares
 // the real path of the candidate against the real path of each root.
 func TestSSHResolveForbiddenSymlink(t *testing.T) {
 	home := sshHome(t)
 	sshDir := filepath.Join(home, ".ssh")
 
-	// Create a real secrets dir and a symlink ~/.gnupg -> realSecrets.
 	realSecrets := t.TempDir()
 	if err := os.WriteFile(filepath.Join(realSecrets, "leak"), []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
@@ -38,7 +35,6 @@ func TestSSHResolveForbiddenSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The leak file must not appear in the overlay (it's forbidden even through symlink).
 	realLeak, _ := filepath.EvalSymlinks(filepath.Join(gnupg, "leak"))
 	for _, m := range c.Mounts {
 		if m.Src == realLeak || strings.Contains(m.Dst, "leak") {
@@ -65,9 +61,7 @@ func TestSSHIncludeDepthCap(t *testing.T) {
 		content := "Include " + files[i+1] + "\n"
 		writeSSHFile(t, files[i], content)
 	}
-	// files[17] (inc17) is never included
 
-	// The main config includes inc0.
 	writeSSHFile(t, filepath.Join(sshDir, "config"), "Include "+files[0]+"\n")
 
 	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
@@ -75,7 +69,6 @@ func TestSSHIncludeDepthCap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Count mounted include files (excluding main config).
 	var mounted []string
 	for _, m := range c.Mounts {
 		if strings.Contains(m.Dst, "config.d") && strings.Contains(m.Dst, "inc") {
@@ -101,7 +94,6 @@ func TestSSHFileCountCap(t *testing.T) {
 	home := sshHome(t)
 	sshDir := filepath.Join(home, ".ssh")
 
-	// Create a glob pattern that expands to 257 files.
 	globDir := filepath.Join(sshDir, "config.d")
 	for i := 0; i < 257; i++ {
 		name := filepath.Join(globDir, "conf_"+string(rune('0'+(i%10))))
@@ -109,14 +101,12 @@ func TestSSHFileCountCap(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i < 256 {
-			// Create real files for the first 256.
 			if err := os.WriteFile(name+"_"+string(rune('0'+(i/10)))+".conf", []byte("Host "+name+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 
-	// Main config includes the glob — it will match 256+ files.
 	writeSSHFile(t, filepath.Join(sshDir, "config"),
 		"Include "+filepath.Join(globDir, "*_*.conf")+"\n")
 
@@ -125,7 +115,6 @@ func TestSSHFileCountCap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Count mounted config files (excluding config, known_hosts).
 	mounted := 0
 	for _, m := range c.Mounts {
 		if strings.Contains(m.Dst, ".conf") {
@@ -146,11 +135,10 @@ func TestSSHScannerLineCap(t *testing.T) {
 	sshDir := filepath.Join(home, ".ssh")
 
 	// Create a config with a line > 1 MiB (exceeds bufio.Scanner default buffer).
-	longLine := strings.Repeat("X", 1<<21) // 2 MiB
+	longLine := strings.Repeat("X", 1<<21)
 	cfg := "Include " + longLine + "\nHost valid\n"
 	writeSSHFile(t, filepath.Join(sshDir, "config"), cfg)
 
-	// Mint must not panic or exhaust memory.
 	c, err := New(home, "").Mint(context.Background(), spec.Session{}, false)
 	if err != nil {
 		t.Fatal(err)

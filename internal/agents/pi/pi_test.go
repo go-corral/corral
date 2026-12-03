@@ -66,8 +66,7 @@ func TestPiExtensionsDirDecoupled(t *testing.T) {
 }
 
 // TestPiLaunch pins pi's launch contribution: the embedded policy bridge wired for `-e`
-// activation. PI_OFFLINE lives on Config.SandboxEnv (TestPiSandboxEnv); the binary-dir token is
-// covered by spec.TestBinDir.
+// activation.
 func TestPiLaunch(t *testing.T) {
 	l := New().Launch()
 	if len(l.ExtensionAsset) == 0 {
@@ -87,8 +86,7 @@ func TestPiSandboxEnv(t *testing.T) {
 	}
 }
 
-// TestPiTempEnvAliases pins that pi declares no private temp var, so a temp-isolating backend no
-// longer hardcodes a claude-specific var for every agent.
+// TestPiTempEnvAliases pins that pi declares no private temp var.
 func TestPiTempEnvAliases(t *testing.T) {
 	if got := New().Launch().TempEnvAliases; len(got) != 0 {
 		t.Errorf("pi TempEnvAliases = %v, want none", got)

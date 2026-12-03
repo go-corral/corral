@@ -30,7 +30,6 @@ func requireTmpWritable(t *testing.T) {
 	_ = os.RemoveAll(d)
 }
 
-// TestBackendName verifies Backend.Name() returns "seatbelt".
 func TestBackendName(t *testing.T) {
 	b := New("", Config{})
 	if got := b.Name(); got != "seatbelt" {
@@ -38,8 +37,6 @@ func TestBackendName(t *testing.T) {
 	}
 }
 
-// TestBackendUnavailableHint verifies Backend.UnavailableHint() returns a non-empty string
-// mentioning sandbox-exec and macOS.
 func TestBackendUnavailableHint(t *testing.T) {
 	b := New("", Config{})
 	hint := b.UnavailableHint()
@@ -149,8 +146,6 @@ func TestBackendAgentNotesStrict(t *testing.T) {
 	}
 }
 
-// TestBackendAvailableNotDarwin verifies Backend.Available() returns false when
-// runtime.GOOS != "darwin".
 func TestBackendAvailableNotDarwin(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("this test only validates non-macOS behavior")
@@ -161,7 +156,6 @@ func TestBackendAvailableNotDarwin(t *testing.T) {
 	}
 }
 
-// TestBinDefault verifies bin() with an empty Path returns "sandbox-exec".
 func TestBinDefault(t *testing.T) {
 	b := Backend{Path: ""}
 	if got := b.bin(); got != "sandbox-exec" {
@@ -169,7 +163,6 @@ func TestBinDefault(t *testing.T) {
 	}
 }
 
-// TestBinCustomPath verifies bin() with a non-empty Path returns that Path.
 func TestBinCustomPath(t *testing.T) {
 	b := Backend{Path: "/usr/bin/sandbox-exec"}
 	if got := b.bin(); got != "/usr/bin/sandbox-exec" {
@@ -177,8 +170,6 @@ func TestBinCustomPath(t *testing.T) {
 	}
 }
 
-// TestPrepareOverwritesTempEnvKeys verifies Prepare overwrites the temp env keys
-// (TMPDIR/TMP/TEMPDIR/CLAUDE_CODE_TMPDIR) in an existing map.
 func TestPrepareOverwritesTempEnvKeys(t *testing.T) {
 	requireTmpWritable(t)
 	spec := sandbox.SandboxSpec{
@@ -211,8 +202,6 @@ func TestPrepareOverwritesTempEnvKeys(t *testing.T) {
 	}
 }
 
-// TestPrepareOverwritesSessionToken verifies Prepare overwrites SESSION_TMPDIR in existing
-// Tokens (idempotent on Tokens).
 func TestPrepareOverwritesSessionToken(t *testing.T) {
 	requireTmpWritable(t)
 	spec := sandbox.SandboxSpec{
@@ -233,8 +222,6 @@ func TestPrepareOverwritesSessionToken(t *testing.T) {
 	}
 }
 
-// TestPrepareSuccessSetsSessionTmpdir covers the success path: Prepare sets the session
-// temp dir and rewrites the temp env keys.
 // note: Prepare's fail-safe branch (os.MkdirTemp failure → empty SESSION_TMPDIR + a
 // warning, with no error returned) is not exercised here: Prepare hardcodes
 // os.MkdirTemp("/tmp", …), which offers no portable failure seam in a unit test.
@@ -255,20 +242,17 @@ func TestPrepareSuccessSetsSessionTmpdir(t *testing.T) {
 	}
 	t.Cleanup(prep.Cleanup)
 
-	// Verify the success case: SESSION_TMPDIR is set in the spec.
 	sessionTmpdir := spec.Tokens["SESSION_TMPDIR"]
 	if sessionTmpdir == "" {
 		t.Error("Prepare must set SESSION_TMPDIR to a non-empty value on success")
 	}
 
-	// Verify that all temp env vars are set to the same value.
 	for _, k := range []string{"TMPDIR", "TMP", "TEMPDIR", "CLAUDE_CODE_TMPDIR"} {
 		if spec.SetEnv[k] != sessionTmpdir {
 			t.Errorf("Prepare must set %s to SESSION_TMPDIR value; got %q, want %q", k, spec.SetEnv[k], sessionTmpdir)
 		}
 	}
 
-	// No warning should be written on success.
 	if buf.Len() > 0 {
 		t.Errorf("Prepare must not write a warning on success; got %q", buf.String())
 	}
@@ -329,7 +313,7 @@ func TestRealSymlinkResolveRelativeTarget(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmpdir, "real", "target"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("real/target", symPath); err != nil { // relative target
+	if err := os.Symlink("real/target", symPath); err != nil {
 		t.Fatal(err)
 	}
 	assertResolves(t, symPath, filepath.Join(tmpdir, "real", "target"))
@@ -345,7 +329,7 @@ func TestRealSymlinkResolveAbsoluteTarget(t *testing.T) {
 	if err := os.WriteFile(target, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, symPath); err != nil { // absolute target
+	if err := os.Symlink(target, symPath); err != nil {
 		t.Fatal(err)
 	}
 	assertResolves(t, symPath, target)
@@ -613,12 +597,10 @@ func TestProfileDanglingChainGrantsCrossedSymlinkNodes(t *testing.T) {
 	}
 }
 
-// TestProfileNoBlockedPathsSectionEmpty verifies profile() with empty BlockedPaths emits
-// no (deny file-read* file-write*) section.
 func TestProfileNoBlockedPathsSectionEmpty(t *testing.T) {
 	spec := sandbox.SandboxSpec{
 		WorkDir:      "/Users/u/proj",
-		BlockedPaths: []string{}, // empty
+		BlockedPaths: []string{},
 		SetEnv:       map[string]string{},
 		Tokens:       macTestTokens(),
 	}
@@ -626,26 +608,22 @@ func TestProfileNoBlockedPathsSectionEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Should not have the "(deny file-read* file-write*" section
 	if strings.Contains(profile, "(deny file-read* file-write*") {
 		t.Error("profile with empty BlockedPaths must not emit a (deny file-read* file-write*) section")
 	}
-	// Also must not have the blocked-leaf metadata allow section
 	if strings.Contains(profile, ";; ...but re-allow lstat of the blocked-root leaves") {
 		t.Error("profile with empty BlockedPaths must not emit blocked-leaf metadata section")
 	}
 }
 
-// TestProfileBlockedPathDenyOverridesMountAllow verifies profile() with a mount at the same
-// Src as a blocked path adds the mount to read/write, then lets the deny override it.
 func TestProfileBlockedPathDenyOverridesMountAllow(t *testing.T) {
 	blockPath := "/Users/u/.ssh"
 	spec := sandbox.SandboxSpec{
 		WorkDir: "/Users/u/proj",
 		Mounts: []sandbox.Mount{
-			{Src: blockPath}, // Mount /Users/u/.ssh
+			{Src: blockPath},
 		},
-		BlockedPaths: []string{blockPath}, // But block it
+		BlockedPaths: []string{blockPath},
 		SetEnv:       map[string]string{},
 		Tokens:       macTestTokens(),
 	}
@@ -654,15 +632,12 @@ func TestProfileBlockedPathDenyOverridesMountAllow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Verify: the mount is added to read (and write since !ReadOnly)...
-	// by checking it appears in the (allow file-read* ...) and (allow file-write* ...) sections.
 	readAllowIdx := strings.Index(profile, "(allow file-read*")
 	blockAllowInRead := strings.Contains(profile[readAllowIdx:], `(subpath "`+blockPath+`")`)
 	if !blockAllowInRead {
 		t.Error("mount at blocked path must be added to read allow set")
 	}
 
-	// ...then the blocked-path deny comes after and overrides it.
 	blockDenyIdx := strings.Index(profile, "(deny file-read* file-write*")
 	if blockDenyIdx < 0 {
 		t.Fatal("profile must have blocked-path deny section")
@@ -680,7 +655,6 @@ func TestProfileBlockedPathDenyOverridesMountAllow(t *testing.T) {
 // TestSbplEscapeBackslashThenQuote verifies sbplEscape escapes backslash then double-quote
 // (order matters for SBPL syntax).
 func TestSbplEscapeBackslashThenQuote(t *testing.T) {
-	// Test the critical case: a string with both backslash and double-quote
 	// sbplEscape must escape backslash first, then quote.
 	// Input: a\"b (chars: a, \, ", b)
 	// Step 1: ReplaceAll(\→\\): the original \ is replaced by \\
@@ -688,17 +662,14 @@ func TestSbplEscapeBackslashThenQuote(t *testing.T) {
 	// Step 2: ReplaceAll("→\"): the original " is replaced by \"
 	//   chars: a, \, \, \, ", b (6 chars total)
 
-	input := `a\"b` // chars: a, \, ", b
+	input := `a\"b`
 	got := sbplEscape(input)
-	// Expected result: a, \, \, \, ", b (a, three backslashes, quote, b)
 	want := "a" + "\\" + "\\" + "\\" + "\"" + "b"
 	if got != want {
 		t.Errorf("sbplEscape(%q) = %q, want %q", input, got, want)
 	}
 }
 
-// TestSbplEscapeNewlineTabUnescaped verifies sbplEscape leaves newline/tab characters
-// unescaped.
 func TestSbplEscapeNewlineTabUnescaped(t *testing.T) {
 	input := "a\nb\tc"
 	got := sbplEscape(input)
@@ -707,8 +678,6 @@ func TestSbplEscapeNewlineTabUnescaped(t *testing.T) {
 	}
 }
 
-// TestMetadataAncestorsRootSeed verifies metadataAncestors with seed "/" returns empty
-// (no ancestors at root).
 func TestMetadataAncestorsRootSeed(t *testing.T) {
 	seeds := []string{"/"}
 	got := metadataAncestors(seeds)
@@ -717,12 +686,9 @@ func TestMetadataAncestorsRootSeed(t *testing.T) {
 	}
 }
 
-// TestMetadataAncestorsDeduplicate verifies metadataAncestors with duplicate seed paths
-// de-duplicates and sorts.
 func TestMetadataAncestorsDeduplicate(t *testing.T) {
 	seeds := []string{"/Users/u/a", "/Users/u/a", "/Users/u/b"}
 	got := metadataAncestors(seeds)
-	// Should have /Users, /Users/u, /Users/u/b (not duplicated /Users/u)
 	seen := map[string]int{}
 	for _, p := range got {
 		seen[p]++
@@ -732,7 +698,6 @@ func TestMetadataAncestorsDeduplicate(t *testing.T) {
 			t.Errorf("metadataAncestors must de-duplicate; %q appears %d times", p, count)
 		}
 	}
-	// Should also be sorted
 	for i := 1; i < len(got); i++ {
 		if got[i] < got[i-1] {
 			t.Errorf("metadataAncestors must be sorted; %q comes after %q", got[i-1], got[i])
@@ -740,14 +705,10 @@ func TestMetadataAncestorsDeduplicate(t *testing.T) {
 	}
 }
 
-// TestReadOnlyTargetsExcludesWritable verifies ReadOnlyTargets excludes paths that are
-// also writable (writeSet check).
 func TestReadOnlyTargetsExcludesWritable(t *testing.T) {
 	tok := macTestTokens()
 	spec := sandbox.SandboxSpec{Tokens: tok}
 
-	// compileMacOSBaseline returns read and write sets. $AGENT_CONFIG_DIR is in both (writable).
-	// ReadOnlyTargets should exclude it.
 	ro := macBackend().ReadOnlyTargets(spec)
 
 	claudeDir := tok["AGENT_CONFIG_DIR"]
@@ -757,7 +718,6 @@ func TestReadOnlyTargetsExcludesWritable(t *testing.T) {
 		}
 	}
 
-	// /usr is read-only (in read but not write)
 	found := false
 	for _, p := range ro {
 		if p == "/usr" {
@@ -770,14 +730,11 @@ func TestReadOnlyTargetsExcludesWritable(t *testing.T) {
 	}
 }
 
-// TestReadOnlyTargetsSkipsRegex verifies ReadOnlyTargets skips regex rules (only non-regex
-// paths returned).
 func TestReadOnlyTargetsSkipsRegex(t *testing.T) {
 	tok := macTestTokens()
 	spec := sandbox.SandboxSpec{Tokens: tok}
 	ro := macBackend().ReadOnlyTargets(spec)
 
-	// Regex rules like ^/dev/ttys should not appear in the output
 	for _, p := range ro {
 		if strings.Contains(p, "^") || strings.Contains(p, "#") {
 			t.Errorf("ReadOnlyTargets must skip regex rules; got %q", p)
@@ -809,8 +766,6 @@ func TestReadOnlyTargetsSkipsNonRecursiveNodes(t *testing.T) {
 // under $HOME become ancestors is covered by the homePaths assertion in
 // TestCompileMacOSBaselineBehavior and the golden SBPL profiles.
 
-// TestProfileMountUnderHomeMetadata verifies a profile with a mount under $HOME includes
-// the mount and its ancestors in metadata.
 func TestProfileMountUnderHomeMetadata(t *testing.T) {
 	home := "/Users/u"
 	mountPath := "/Users/u/work/ro"
@@ -830,8 +785,6 @@ func TestProfileMountUnderHomeMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The mount's ancestors should be in metadata (file-read-metadata section)
-	// /Users/u/work should be a metadata ancestor
 	metaSection := "(allow file-read-metadata"
 	metaIdx := strings.Index(profile, metaSection)
 	if metaIdx < 0 {
@@ -843,18 +796,12 @@ func TestProfileMountUnderHomeMetadata(t *testing.T) {
 	}
 }
 
-// TestCompileMacOSBaselinePartiallyResolvedToken verifies compileMacOSBaseline skips rules
-// with missing tokens (not partially resolved).
 func TestCompileMacOSBaselinePartiallyResolvedToken(t *testing.T) {
 	// The scenario of "partially resolved" tokens (some expanded, some left unreplaced)
 	// is impossible in practice: ExpandPath returns ok=false if any referenced token
 	// ($VAR) is missing or empty, so the rule is skipped entirely — there is no
 	// partial expansion. This test verifies that behavior: a rule with a missing token
 	// is skipped and never emitted (even as partially resolved).
-	//
-	// Example: path "$HOME/$UNKNOWN/proj" where UNKNOWN is undefined.
-	// ExpandPath encounters $UNKNOWN, finds it missing, returns ok=false.
-	// compileMacOSBaseline skips the rule entirely — nothing is emitted for it.
 	rules := []sandbox.Rule{{
 		Path:        "$HOME/$UNKNOWN/proj",
 		Description: "test rule with missing token",
@@ -863,10 +810,7 @@ func TestCompileMacOSBaselinePartiallyResolvedToken(t *testing.T) {
 	tok := map[string]string{"HOME": "/Users/u"} // UNKNOWN is missing
 	read, _, _ := compileMacOSBaseline(rules, tok, noResolve{})
 
-	// Assertion: the path is not in the result (rule skipped, not partially emitted).
-	// A regression would emit something like "/Users/u/$UNKNOWN/proj" or similar.
 	for _, it := range read {
-		// The rule must be completely absent; no partial matches allowed.
 		if strings.Contains(it.val, "UNKNOWN") || strings.Contains(it.val, "/Users/u/") {
 			t.Errorf("compileMacOSBaseline must skip rules with missing tokens; "+
 				"got %q (should be absent due to missing UNKNOWN)", it.val)

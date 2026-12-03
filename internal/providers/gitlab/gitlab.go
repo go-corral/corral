@@ -170,7 +170,6 @@ func (g *gitlab) resolveGrants(ctx context.Context, workDir string) ([]resolvedG
 	return out, nil
 }
 
-// resolveTarget returns the numeric ID of a project or group given as a path or ID.
 func (g *gitlab) resolveTarget(ctx context.Context, kind, name string) (int, error) {
 	path := "/api/v4/projects/" + escapeProject(name)
 	if kind == kindGroup {

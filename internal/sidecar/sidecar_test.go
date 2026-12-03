@@ -18,7 +18,6 @@ import (
 	"github.com/go-corral/corral/internal/policy"
 )
 
-// fakeFS answers with fixed results.
 type fakeFS struct {
 	resolved string
 	data     []byte
@@ -46,7 +45,6 @@ func dialRaw(t *testing.T, s *Server, header string) (net.Conn, *bufio.Reader) {
 	return conn, bufio.NewReader(conn)
 }
 
-// readMessage reads one server line.
 func readMessage(t *testing.T, r *bufio.Reader) message {
 	t.Helper()
 	line, err := r.ReadBytes('\n')

@@ -7,7 +7,6 @@ type Config struct {
 	Optional bool `yaml:"optional"`
 }
 
-// Grants describes what enabling ssh adds.
 func (c Config) Grants() string {
 	return "ssh-agent (socket + env) + read-only ~/.ssh config & known_hosts"
 }

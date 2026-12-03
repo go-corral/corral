@@ -12,7 +12,6 @@ import (
 	"github.com/go-corral/corral/internal/pathutil"
 )
 
-// grant is one path the sandbox reaches, with its access (rw or ro) and the config that sets it.
 type grant struct{ path, access, source string }
 
 type grantNode struct {
@@ -30,8 +29,6 @@ func (n *grantNode) child(name string) *grantNode {
 	return n.children[name]
 }
 
-// grantIndent is the indent of the grant trees; grantAccessColumn is the 1-based column of
-// the access token.
 const (
 	grantIndent       = "    "
 	grantAccessColumn = 31

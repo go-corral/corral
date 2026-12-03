@@ -146,7 +146,6 @@ func (s Style) Text(t string) string {
 	return t
 }
 
-// Glyph returns g in the stream's character set.
 func (s Style) Glyph(g Glyph) string {
 	if s.ASCII {
 		return glyphs[g].ascii
@@ -176,7 +175,6 @@ type Row struct {
 	Reason string
 }
 
-// Status returns g in its status color.
 func (s Style) Status(g Glyph) string {
 	if color := s.glyphColor(g); color != "" {
 		return color + s.Glyph(g) + s.Reset
@@ -184,7 +182,6 @@ func (s Style) Status(g Glyph) string {
 	return s.Glyph(g)
 }
 
-// slot returns the status column for g and its visible width.
 func (s Style) slot(g Glyph) (string, int) {
 	if s.ASCII {
 		return fmt.Sprintf("%-*s ", asciiSlot, s.Glyph(g)), asciiSlot + 1
@@ -300,13 +297,11 @@ func (s Style) Rule(w io.Writer, title string) {
 	fmt.Fprintf(w, "%s%s%s %s%s%s\n", s.Bold, title, s.Reset, s.Dim, strings.Repeat(line, fill), s.Reset)
 }
 
-// Node is one tree entry.
 type Node struct {
 	Text     string
 	Children []Node
 }
 
-// Tree writes root at indent and its descendants under branch characters.
 func (s Style) Tree(w io.Writer, indent string, root Node) {
 	fmt.Fprintf(w, "%s%s\n", indent, s.Text(root.Text))
 	s.branches(w, indent, root.Children)

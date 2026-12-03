@@ -1036,8 +1036,8 @@ func TestHooksValidateWiredIntoLoad(t *testing.T) {
 }
 
 func TestEnvBlockNoLongerSupported(t *testing.T) {
-	// env.block was removed (the env model is allowlist-only). A config still using
-	// it must fail closed as an unknown key, not be silently ignored.
+	// A config still using
+	// env.block must fail closed as an unknown key, not be silently ignored.
 	if _, _, err := loadFrom(t, "/home/u", "providers:\n  env:\n    block: [FOO]\n", "", ""); err == nil {
 		t.Fatal("env.block must be rejected as an unknown key now that it is removed")
 	}

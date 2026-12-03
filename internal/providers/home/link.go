@@ -29,7 +29,6 @@ func Link(spec *sandbox.SandboxSpec, realHome, privHome, goos string, keep []str
 
 	for _, real := range cands {
 		rel, _ := filepath.Rel(realHome, real) // cannot fail: homeCandidates checked real is under realHome
-		// Skip targets that do not exist on the host.
 		if _, err := os.Lstat(real); err != nil {
 			continue
 		}
@@ -37,13 +36,11 @@ func Link(spec *sandbox.SandboxSpec, realHome, privHome, goos string, keep []str
 		if link == real {
 			continue // would self-reference
 		}
-		// Parent already redirects — skip.
 		if ancestorIsSymlink(privHome, link) {
 			continue
 		}
 		switch fi, err := os.Lstat(link); {
 		case err == nil && fi.Mode()&os.ModeSymlink != 0:
-			// Existing symlink: retarget only if it points elsewhere.
 			if cur, _ := os.Readlink(link); cur == real {
 				continue
 			}

@@ -18,7 +18,6 @@
 *_REMOTE_*.txt
 
 ### Go ###
-# Binaries for programs and plugins
 *.exe
 *.exe~
 *.dll
@@ -31,7 +30,6 @@
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
 
-# Go workspace file
 go.work
 
 ### OSX ###
@@ -62,15 +60,12 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
-# Build output
 /bin/
-# GoReleaser build/release output
 /dist/
 
 # Coverage artifacts (*.out is already covered by the Go section above)
 coverage.*
 
-# Vim swap files
 *.swp
 
 # Vale packages are restored by `vale sync`; repository vocabulary and rules are tracked.

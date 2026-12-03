@@ -45,7 +45,6 @@ func (e *HookEvent) fs() FS {
 	return e.fsys
 }
 
-// canonicalize is Canonicalize of p against the event's cwd in the event's filesystem.
 func (e *HookEvent) canonicalize(p string) (string, error) {
 	return CanonicalizeIn(e.fs(), p, e.Cwd)
 }

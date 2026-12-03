@@ -36,7 +36,6 @@ func mustLoadMachAllow() []machService {
 	return s
 }
 
-// loadMachAllow strict-decodes the allowlist JSON and validates each entry.
 func loadMachAllow(data []byte) ([]machService, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

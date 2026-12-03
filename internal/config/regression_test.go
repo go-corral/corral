@@ -25,7 +25,6 @@ func TestAlwaysBlockedNoDuplicationWhenConfigReplicates(t *testing.T) {
 	}
 	eff := cfg.EffectiveBlockedPaths(home)
 
-	// Count SSH entries: must be exactly 1 (floor + config duplicate de-duped).
 	sshCount := 0
 	for _, p := range eff {
 		if p == "/home/alice/.ssh" {
@@ -229,7 +228,6 @@ func TestKubernetesPermissionValidationIndex(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected validation error for invalid permission entry")
 	}
-	// Error should mention the index.
 	if !strings.Contains(err.Error(), "permissions[1]") {
 		t.Errorf("error should mention 'permissions[1]', got: %v", err)
 	}
@@ -322,8 +320,6 @@ func TestLoadHomeFallbackSuccess(t *testing.T) {
 	if cfg == nil {
 		t.Fatal("Load succeeded but returned nil config")
 	}
-	// Verify that paths were expanded using the fallback home.
-	// If the fallback worked, RW[0] should be an absolute path starting with /home or /root.
 	if len(cfg.Providers.Paths.RW) != 1 {
 		t.Errorf("expected 1 RW path, got %d", len(cfg.Providers.Paths.RW))
 	}
@@ -336,7 +332,6 @@ func TestLoadHomeFallbackSuccess(t *testing.T) {
 }
 
 // === Additional regression: parseYAMLMap with valid content ===
-// Ensure parseYAMLMap correctly parses valid YAML.
 
 func TestParseYAMLMapValid(t *testing.T) {
 	yml := []byte("hostname: test\nnet: open\n")
@@ -350,7 +345,6 @@ func TestParseYAMLMapValid(t *testing.T) {
 }
 
 // === Additional regression: expandPaths mutation ===
-// Ensure expandPaths correctly expands and cleans all path fields.
 
 func TestExpandPathsInPlace(t *testing.T) {
 	homeDir := "/home/alice"
@@ -376,7 +370,6 @@ func TestExpandPathsInPlace(t *testing.T) {
 	}
 	cfg.expandPaths(homeDir)
 
-	// Check Paths.RW
 	if len(cfg.Providers.Paths.RW) != 2 {
 		t.Fatalf("Paths.RW has %d entries, want 2", len(cfg.Providers.Paths.RW))
 	}
@@ -387,7 +380,6 @@ func TestExpandPathsInPlace(t *testing.T) {
 		t.Errorf("Paths.RW[1] not cleaned: got %q, want /abs/path", cfg.Providers.Paths.RW[1])
 	}
 
-	// Check Paths.RO
 	if len(cfg.Providers.Paths.RO) != 2 {
 		t.Fatalf("Paths.RO has %d entries, want 2", len(cfg.Providers.Paths.RO))
 	}
@@ -398,7 +390,6 @@ func TestExpandPathsInPlace(t *testing.T) {
 		t.Errorf("Paths.RO[1] not cleaned: got %q, want /other", cfg.Providers.Paths.RO[1])
 	}
 
-	// Check Block.Directories
 	if len(cfg.Providers.Block.Directories) != 2 {
 		t.Fatalf("Block.Directories has %d entries, want 2", len(cfg.Providers.Block.Directories))
 	}
@@ -409,7 +400,6 @@ func TestExpandPathsInPlace(t *testing.T) {
 		t.Errorf("Block.Directories[1] not cleaned: got %q, want /blocked", cfg.Providers.Block.Directories[1])
 	}
 
-	// Check Policy.SecretScan.SkipPaths
 	if len(cfg.Policy.SecretScan.SkipPaths) != 1 {
 		t.Fatalf("SkipPaths has %d entries, want 1", len(cfg.Policy.SecretScan.SkipPaths))
 	}
@@ -417,12 +407,10 @@ func TestExpandPathsInPlace(t *testing.T) {
 		t.Errorf("SkipPaths[0] not expanded: got %q, want /home/alice/vault", cfg.Policy.SecretScan.SkipPaths[0])
 	}
 
-	// Check Policy.Audit.Path
 	if cfg.Policy.Audit.Path != "/home/alice/logs/audit.jsonl" {
 		t.Errorf("Audit.Path not expanded: got %q, want /home/alice/logs/audit.jsonl", cfg.Policy.Audit.Path)
 	}
 
-	// Check Providers.Home.Path
 	if cfg.Providers.Home.Path != "/home/alice/.cache/corral/home" {
 		t.Errorf("Home.Path not expanded: got %q, want /home/alice/.cache/corral/home", cfg.Providers.Home.Path)
 	}
@@ -554,7 +542,6 @@ func TestAIIgnoreSourceFilenameValidation(t *testing.T) {
 }
 
 // === Additional regression: Validate multiple path types ===
-// Ensure Validate checks all path fields for relativity.
 
 func TestValidateMultiplePathTypes(t *testing.T) {
 	home := "/home/u"

@@ -47,7 +47,6 @@ func TestSyncFreshGolden(t *testing.T) {
 	}
 	goldenCheck(t, "sync_fresh.golden", rendered)
 
-	// File on disk must match the rendered output.
 	onDisk, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +124,6 @@ func TestSyncIdempotent(t *testing.T) {
 	if changed2 {
 		t.Error("second identical sync must report changed=false")
 	}
-	// Exactly one corral entry.
 	if n := strings.Count(string(rendered2), hookSubcommand); n != 1 {
 		t.Errorf("expected exactly 1 corral hook entry, found %d", n)
 	}
@@ -148,12 +146,10 @@ func TestSyncRegistersSessionStartHook(t *testing.T) {
 	if n := strings.Count(s, hookSubcommandSessionStart); n != 1 {
 		t.Errorf("expected exactly 1 session-start entry, got %d", n)
 	}
-	// The PreToolUse enforcer must still be there exactly once.
 	if n := strings.Count(s, hookSubcommand); n != 1 {
 		t.Errorf("expected exactly 1 pre-tool-use entry, got %d", n)
 	}
 
-	// Re-sync is idempotent: no change, and neither hook is duplicated.
 	rendered2, changed2, err := Sync(SyncOptions{SettingsPath: path, BinaryPath: testBinary})
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +197,6 @@ func TestSyncRejectsMalformedWithoutClobbering(t *testing.T) {
 	if _, _, err := Sync(SyncOptions{SettingsPath: path, BinaryPath: testBinary}); err == nil {
 		t.Fatal("expected error on malformed settings.json")
 	}
-	// Original file must be untouched.
 	after, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -389,11 +384,9 @@ func TestSyncMigratesBareRegistration(t *testing.T) {
 	}
 	s := string(out)
 
-	// No bare corral command survives anywhere.
 	if strings.Contains(s, "/old/path/corral hook") {
 		t.Errorf("a legacy bare corral entry survived the migration:\n%s", s)
 	}
-	// Exactly one guarded entry per event, pointing at the new binary.
 	for _, sub := range corralHookSubcommands {
 		wantCmd, merr := marshalNoEscape(guardedCommand(testBinary, sub))
 		if merr != nil {
@@ -403,11 +396,9 @@ func TestSyncMigratesBareRegistration(t *testing.T) {
 			t.Errorf("want exactly 1 guarded entry for %q, got %d\n%s", sub, n, s)
 		}
 	}
-	// The user's own hook is untouched.
 	if !strings.Contains(s, "/home/u/audit.sh") {
 		t.Errorf("migration dropped the user's own hook:\n%s", s)
 	}
-	// Idempotent: a second run changes nothing at all.
 	rendered2, changed2, err := Sync(SyncOptions{SettingsPath: path, BinaryPath: testBinary})
 	if err != nil {
 		t.Fatal(err)
@@ -530,7 +521,6 @@ func TestSyncAtomicWriteOverExisting(t *testing.T) {
 	if err := json.Unmarshal(out, &v); err != nil {
 		t.Fatalf("settings.json corrupt after atomic write: %v", err)
 	}
-	// No stray temp files left behind in the directory.
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), ".corral-settings-") {
@@ -564,7 +554,6 @@ func TestSyncLeavesDenyUntouched(t *testing.T) {
 	if strings.Contains(s, `Read(//home/u/.gnupg/**)`) || strings.Contains(s, `Write(//home/u/.ssh/**)`) {
 		t.Errorf("corral must not add any deny glob:\n%s", s)
 	}
-	// Idempotent: a second sync changes nothing.
 	_, changed2, err := Sync(SyncOptions{SettingsPath: path, BinaryPath: testBinary})
 	if err != nil {
 		t.Fatal(err)

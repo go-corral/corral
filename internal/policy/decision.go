@@ -1,6 +1,5 @@
 package policy
 
-// Action is the outcome of evaluating an event against policy.
 type Action int
 
 const (

@@ -45,8 +45,7 @@ func (r *AIIgnoreRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 }
 
 // MatchAIIgnore reports whether canonicalPath is excluded by any ignore pattern rooted at root,
-// returning the matching pattern. A path not under root is never matched. Exported so the
-// launcher reuses the exact same matcher for the filesystem mask.
+// returning the matching pattern. A path not under root is never matched.
 func MatchAIIgnore(root, canonicalPath string, patterns []string) (string, bool) {
 	rel, ok := relUnder(canonicalPath, root)
 	if !ok {
@@ -149,7 +148,6 @@ func globSegMatch(pat, seg string) bool {
 	return err == nil && ok
 }
 
-// AIIgnoreDiscovery is the discovered repo-level ignore state for one launch/hook init.
 type AIIgnoreDiscovery struct {
 	// Dir is the directory that holds the sources, Root its canonical form.
 	Dir          string
@@ -199,7 +197,6 @@ func DiscoverAIIgnore(startDir string, sources []string) AIIgnoreDiscovery {
 			}
 			return AIIgnoreDiscovery{Dir: cur, Root: root, Patterns: patterns, Files: files, ProtectFiles: protect}
 		}
-		// Repo boundary: do not search above .git.
 		if _, err := os.Stat(filepath.Join(cur, ".git")); err == nil {
 			return AIIgnoreDiscovery{}
 		}
@@ -212,8 +209,6 @@ func DiscoverAIIgnore(startDir string, sources []string) AIIgnoreDiscovery {
 	return AIIgnoreDiscovery{}
 }
 
-// parseIgnoreLines splits ignore-file bytes into entries, dropping blank lines
-// and comments.
 func parseIgnoreLines(data []byte) []string {
 	var out []string
 	for _, line := range strings.Split(string(data), "\n") {
