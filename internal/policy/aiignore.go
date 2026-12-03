@@ -23,12 +23,13 @@ func (r *AIIgnoreRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 	if r.Root == "" || len(r.Patterns) == 0 {
 		return Decision{}, false, nil
 	}
-	paths, err := ev.FilePaths()
+	call := ev.resolved()
+	paths, err := call.paths()
 	if err != nil {
 		return Decision{}, false, err
 	}
 	for _, raw := range paths {
-		canon, err := ev.canonicalize(raw)
+		canon, err := call.canonical(raw)
 		if err != nil {
 			return Decision{}, false, err
 		}

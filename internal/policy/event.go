@@ -23,6 +23,19 @@ type HookEvent struct {
 
 	// fsys is the filesystem the event's paths name. Nil is OSFS.
 	fsys FS
+
+	// call is the event's resolved tool call. Engine.Evaluate sets it before the first rule runs
+	// and clears it when it returns, so the resolved values live for exactly one evaluation.
+	call *toolCall
+}
+
+// resolved returns the event's resolved tool call. Outside Engine.Evaluate a fresh one is
+// returned and not stored, so a rule called directly always reads the event's current state.
+func (e *HookEvent) resolved() *toolCall {
+	if e.call != nil {
+		return e.call
+	}
+	return newToolCall(e)
 }
 
 func (e *HookEvent) fs() FS {
@@ -50,8 +63,33 @@ func ParseEvent(data []byte) (*HookEvent, error) {
 	return &ev, nil
 }
 
-func (e *HookEvent) isMCP() bool {
-	return strings.HasPrefix(e.ToolName, "mcp__")
+// toolClass is the class of tool a tool name belongs to. It decides which input keys carry a
+// path, contents, a glob or a command.
+type toolClass int
+
+const (
+	toolOther  toolClass = iota // Bash, WebFetch, Task, and each unknown tool
+	toolRead                    // Read
+	toolWrite                   // Write, Edit, MultiEdit, NotebookEdit
+	toolSearch                  // Glob, Grep
+	toolMCP                     // a name with the mcp__ prefix
+)
+
+var toolClasses = map[string]toolClass{
+	"Read":         toolRead,
+	"Write":        toolWrite,
+	"Edit":         toolWrite,
+	"MultiEdit":    toolWrite,
+	"NotebookEdit": toolWrite,
+	"Glob":         toolSearch,
+	"Grep":         toolSearch,
+}
+
+func classOf(name string) toolClass {
+	if strings.HasPrefix(name, "mcp__") {
+		return toolMCP
+	}
+	return toolClasses[name]
 }
 
 // ResponseBytes returns the raw bytes of the tool result for PostToolUse response scanning.
@@ -100,48 +138,6 @@ func stringsUnder(v any) ([]string, bool) {
 	}
 }
 
-// FilePaths returns the filesystem paths referenced by this event's tool_input. It is defensive:
-// tool_input is treated as arbitrary JSON and only recognized path-bearing keys with string values
-// are returned.
-func (e *HookEvent) FilePaths() ([]string, error) {
-	if e.isMCP() {
-		return e.mcpFilePaths()
-	}
-	if len(e.ToolInput) == 0 {
-		return nil, nil
-	}
-	var obj map[string]any
-	if err := json.Unmarshal(e.ToolInput, &obj); err != nil {
-		return nil, fmt.Errorf("decode tool_input: %w", err)
-	}
-	var out []string
-	for _, k := range pathInputKeys {
-		v, ok := obj[k]
-		if !ok {
-			continue
-		}
-		paths, ok := stringsUnder(v)
-		if !ok {
-			// A path key holding neither a string nor a list of strings is a shape no built-in tool
-			// produces. Skipping it silently would drop the path from every path-based rule.
-			return nil, fmt.Errorf("tool_input key %q has unsupported type %T", k, v)
-		}
-		out = append(out, paths...)
-	}
-
-	if edits, ok := obj["edits"].([]any); ok {
-		for _, edit := range edits {
-			if editObj, ok := edit.(map[string]any); ok {
-				if f, ok := editObj["file_path"].(string); ok && f != "" {
-					out = append(out, f)
-				}
-			}
-		}
-	}
-
-	return out, nil
-}
-
 const mcpMaxKeys = 100
 
 // mcpPathKeys are tool_input keys whose string value, for an MCP tool, names a filesystem path.
@@ -153,58 +149,8 @@ var mcpPathKeys = map[string]bool{
 	"destination": true, "dir": true, "directory": true, "uri": true,
 }
 
-// mcpFilePaths extracts candidate filesystem paths from an MCP tool's tool_input. A non-object or
-// unrecognized tool_input is not an error: MCP tools have no fixed schema, so an unrecognized shape
-// must not fail closed. It scans whitelisted keys at the top level and one level of nesting, bounded
-// to mcpMaxKeys values, skipping non-file URL schemes and reducing file:// to its path.
-func (e *HookEvent) mcpFilePaths() ([]string, error) {
-	if len(e.ToolInput) == 0 {
-		return nil, nil
-	}
-	var obj map[string]any
-	if err := json.Unmarshal(e.ToolInput, &obj); err != nil {
-		return nil, nil
-	}
-	var out []string
-	visited := 0
-	collect := func(key string, v any) {
-		if !mcpPathKeys[key] {
-			return
-		}
-		switch val := v.(type) {
-		case string:
-			if p, ok := mcpPathCandidate(val); ok {
-				out = append(out, p)
-			}
-		case []any:
-			for _, item := range val {
-				if s, ok := item.(string); ok {
-					if p, ok := mcpPathCandidate(s); ok {
-						out = append(out, p)
-					}
-				}
-			}
-		}
-	}
-	for k, v := range obj {
-		if visited >= mcpMaxKeys {
-			break
-		}
-		visited++
-		collect(k, v)
-		if nested, ok := v.(map[string]any); ok {
-			for nk, nv := range nested {
-				if visited >= mcpMaxKeys {
-					break
-				}
-				visited++
-				collect(nk, nv)
-			}
-		}
-	}
-	return out, nil
-}
-
+// mcpPathCandidate reports whether an MCP argument value names a local filesystem path, reduced to
+// it. A non-file URL scheme names no local path.
 func mcpPathCandidate(s string) (string, bool) {
 	if s == "" {
 		return "", false
@@ -224,59 +170,10 @@ func mcpPathCandidate(s string) (string, bool) {
 // field is harmless, missing the real content key is not.
 var writeContentKeys = []string{"content", "file_contents", "new_string", "new_source", "source"}
 
-// WriteContents returns the content a write-style tool would persist, so it can be scanned before
-// landing on disk: top-level Write/Edit/NotebookEdit fields plus every MultiEdit edits[].new_string.
+// WriteContents returns the content a write-style tool would persist, read from the event's
+// resolved tool call.
 func (e *HookEvent) WriteContents() ([]string, error) {
-	if len(e.ToolInput) == 0 {
-		return nil, nil
-	}
-	var obj map[string]any
-	if err := json.Unmarshal(e.ToolInput, &obj); err != nil {
-		return nil, fmt.Errorf("decode tool_input: %w", err)
-	}
-	var out []string
-	for _, k := range writeContentKeys {
-		v, ok := obj[k]
-		if !ok {
-			continue
-		}
-		// This side never fails closed on an odd shape: a list of strings is the idiomatic Jupyter
-		// cell "source" form, and erroring would block a legitimate notebook write.
-		if contents, ok := stringsUnder(v); ok {
-			out = append(out, contents...)
-			continue
-		}
-		if raw, err := json.Marshal(v); err == nil {
-			out = append(out, string(raw))
-		}
-	}
-	if edits, ok := obj["edits"].([]any); ok {
-		for _, ed := range edits {
-			if m, ok := ed.(map[string]any); ok {
-				if contents, ok := stringsUnder(m["new_string"]); ok {
-					out = append(out, contents...)
-				}
-			}
-		}
-	}
-	return out, nil
-}
-
-// BashCommand returns the command string for a Bash tool call, if present.
-func (e *HookEvent) BashCommand() (string, bool, error) {
-	if len(e.ToolInput) == 0 {
-		return "", false, nil
-	}
-	var obj struct {
-		Command string `json:"command"`
-	}
-	if err := json.Unmarshal(e.ToolInput, &obj); err != nil {
-		return "", false, fmt.Errorf("decode tool_input: %w", err)
-	}
-	if obj.Command == "" {
-		return "", false, nil
-	}
-	return obj.Command, true, nil
+	return e.resolved().contents()
 }
 
 // SanitizedInput audit bounds. The walk is bounded so a pathological tool_input cannot turn the
@@ -325,7 +222,7 @@ func (e *HookEvent) SanitizedInput() json.RawMessage {
 	if v == nil {
 		return nil
 	}
-	b, err := json.Marshal(sanitizeAuditValue(v, 0, false, !e.isMCP()))
+	b, err := json.Marshal(sanitizeAuditValue(v, 0, false, classOf(e.ToolName) != toolMCP))
 	if err != nil || len(b) > auditMaxInputBytes {
 		return auditSizeMarker("_oversized_bytes", len(e.ToolInput))
 	}

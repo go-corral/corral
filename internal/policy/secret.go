@@ -342,13 +342,12 @@ type SecretScanRule struct {
 func (r *SecretScanRule) Name() string { return "secret-scan" }
 
 func (r *SecretScanRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
-	if ev.isMCP() {
+	switch classOf(ev.ToolName) {
+	case toolMCP:
 		return r.evalMCPArgs(ev)
-	}
-	switch ev.ToolName {
-	case "Write", "Edit", "MultiEdit", "NotebookEdit":
+	case toolWrite:
 		return r.evalWrite(ev)
-	case "Read":
+	case toolRead:
 		return r.evalRead(ev)
 	}
 	return Decision{}, false, nil
@@ -374,7 +373,7 @@ func (r *SecretScanRule) evalMCPArgs(ev *HookEvent) (Decision, bool, error) {
 }
 
 func (r *SecretScanRule) evalWrite(ev *HookEvent) (Decision, bool, error) {
-	contents, err := ev.WriteContents()
+	contents, err := ev.resolved().contents()
 	if err != nil {
 		return Decision{}, false, err
 	}
@@ -391,12 +390,13 @@ func (r *SecretScanRule) evalWrite(ev *HookEvent) (Decision, bool, error) {
 }
 
 func (r *SecretScanRule) evalRead(ev *HookEvent) (Decision, bool, error) {
-	paths, err := ev.FilePaths()
+	call := ev.resolved()
+	paths, err := call.paths()
 	if err != nil {
 		return Decision{}, false, err
 	}
 	for _, raw := range paths {
-		canon, err := ev.canonicalize(raw)
+		canon, err := call.canonical(raw)
 		if err != nil {
 			return Decision{}, false, err
 		}

@@ -18,15 +18,15 @@ type BashRule struct {
 func (r *BashRule) Name() string { return "bash" }
 
 func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
-	if ev.isMCP() {
+	if classOf(ev.ToolName) == toolMCP {
 		// MCP tools have no shell-command contract; skip them to avoid false-blocking.
 		return Decision{}, false, nil
 	}
-	cmd, ok, err := ev.BashCommand()
+	cmd, err := ev.resolved().command()
 	if err != nil {
 		return Decision{}, false, err
 	}
-	if !ok {
+	if cmd == "" {
 		return Decision{}, false, nil
 	}
 	pb, perr := parseBash(cmd)

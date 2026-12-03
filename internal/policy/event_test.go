@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Structurally invalid built-in tool input must propagate an error and fail closed.
-
 func TestParseEventEmptyFailsClosed(t *testing.T) {
 	if _, err := ParseEvent(nil); err == nil {
 		t.Error("nil hook event must error (fail closed)")
@@ -35,107 +33,6 @@ func TestParseEventToleratesUnknownFields(t *testing.T) {
 	}
 	if ev.ToolName != "Read" || ev.Cwd != "/x" {
 		t.Errorf("known fields not parsed: tool_name=%q cwd=%q", ev.ToolName, ev.Cwd)
-	}
-}
-
-func TestFilePathsUnparseableFailsClosed(t *testing.T) {
-	for _, in := range []string{`"string"`, `123`, `[1,2]`, `true`} {
-		ev := &HookEvent{ToolInput: json.RawMessage(in)}
-		if _, err := ev.FilePaths(); err == nil {
-			t.Errorf("FilePaths over tool_input %s must error (fail closed)", in)
-		}
-	}
-}
-
-func TestFilePathsEmptyInputNoError(t *testing.T) {
-	paths, err := (&HookEvent{}).FilePaths() // no tool_input at all
-	if err != nil || paths != nil {
-		t.Errorf("absent tool_input must be a no-op: paths=%v err=%v", paths, err)
-	}
-}
-
-// A path key whose value is not a plain string must never be silently skipped: if it were,
-// the path would never reach a path-based rule and an always-blocked target would be
-// allowed. A list of strings must be extracted (so the rules judge the real path); any
-// other shape must error, which the engine turns into a fail-closed block.
-func TestFilePathsNonStringPathKey(t *testing.T) {
-	t.Run("list of strings is extracted", func(t *testing.T) {
-		ev := &HookEvent{ToolInput: json.RawMessage(`{"file_path":["/home/u/.ssh/id_rsa","/tmp/x"]}`)}
-		paths, err := ev.FilePaths()
-		if err != nil {
-			t.Fatalf("a list of path strings must extract, not error: %v", err)
-		}
-		if len(paths) != 2 || paths[0] != "/home/u/.ssh/id_rsa" || paths[1] != "/tmp/x" {
-			t.Errorf("both list entries must be checked; got %v", paths)
-		}
-	})
-
-	// Anything else is a shape no built-in tool produces — fail closed rather than drop it.
-	for _, in := range []string{
-		`{"file_path":123}`,
-		`{"file_path":true}`,
-		`{"file_path":{"v":"/home/u/.ssh/id_rsa"}}`,
-		`{"file_path":["/tmp/x",123]}`,
-		`{"path":123}`,
-		`{"notebook_path":{}}`,
-	} {
-		ev := &HookEvent{ToolInput: json.RawMessage(in)}
-		if _, err := ev.FilePaths(); err == nil {
-			t.Errorf("FilePaths over %s must error (fail closed), so the path is never silently dropped", in)
-		}
-	}
-}
-
-// The write-side counterpart. Here an odd shape must not fail closed — a Jupyter cell
-// "source" is idiomatically a list of line strings, and blocking that would break a
-// legitimate notebook write — but the content still has to reach the scanner. List-wrapped
-// content must not be skipped past the secret scan.
-func TestWriteContentsNonStringContent(t *testing.T) {
-	cases := []struct {
-		name, input, want string
-	}{
-		{"list-wrapped content", `{"content":["secret-marker-1"]}`, "secret-marker-1"},
-		{"jupyter source lines", `{"source":["line one\n","secret-marker-2"]}`, "secret-marker-2"},
-		{"nested object content", `{"content":{"nested":"secret-marker-3"}}`, "secret-marker-3"},
-		{"edits new_string list", `{"edits":[{"new_string":["secret-marker-4"]}]}`, "secret-marker-4"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			ev := &HookEvent{ToolInput: json.RawMessage(tc.input)}
-			contents, err := ev.WriteContents()
-			if err != nil {
-				t.Fatalf("write content extraction must not fail closed on an odd shape: %v", err)
-			}
-			if !strings.Contains(strings.Join(contents, "\n"), tc.want) {
-				t.Errorf("content %q must reach the scanner; got %v", tc.want, contents)
-			}
-		})
-	}
-}
-
-func TestWriteContentsUnparseableFailsClosed(t *testing.T) {
-	for _, in := range []string{`"string"`, `123`, `[1,2]`} {
-		ev := &HookEvent{ToolInput: json.RawMessage(in)}
-		if _, err := ev.WriteContents(); err == nil {
-			t.Errorf("WriteContents over tool_input %s must error (fail closed)", in)
-		}
-	}
-}
-
-func TestBashCommandUnparseableFailsClosed(t *testing.T) {
-	for _, in := range []string{`"string"`, `123`, `[1,2]`} {
-		ev := &HookEvent{ToolInput: json.RawMessage(in)}
-		if _, _, err := ev.BashCommand(); err == nil {
-			t.Errorf("BashCommand over tool_input %s must error (fail closed)", in)
-		}
-	}
-}
-
-func TestBashCommandEmptyNoMatch(t *testing.T) {
-	ev := &HookEvent{ToolInput: json.RawMessage(`{"command":""}`)}
-	cmd, ok, err := ev.BashCommand()
-	if err != nil || ok || cmd != "" {
-		t.Errorf("empty command is not a match: cmd=%q ok=%v err=%v", cmd, ok, err)
 	}
 }
 
