@@ -1,10 +1,6 @@
 package policy
 
-import (
-	"encoding/json"
-	"fmt"
-	"path/filepath"
-)
+import "fmt"
 
 // PathPatternRule denies credential-shaped paths by name over canonicalized paths. Writes also
 // protect /etc and corral's config and runtime files from changes that could disable enforcement.
@@ -15,18 +11,13 @@ type PathPatternRule struct {
 
 func (r *PathPatternRule) Name() string { return "path-pattern" }
 
-var writeStyleTools = map[string]bool{
-	"Write": true, "Edit": true, "MultiEdit": true, "NotebookEdit": true,
-}
-
 func (r *PathPatternRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
-	if ev.isMCP() {
+	switch classOf(ev.ToolName) {
+	case toolMCP:
 		return r.evalMCPPaths(ev)
-	}
-	switch ev.ToolName {
-	case "Read", "Write", "Edit", "MultiEdit", "NotebookEdit":
+	case toolRead, toolWrite:
 		return r.evalPaths(ev)
-	case "Glob", "Grep":
+	case toolSearch:
 		return r.evalGlob(ev)
 	}
 	return Decision{}, false, nil
@@ -38,7 +29,8 @@ func (r *PathPatternRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 // Paths under a blocked root are already denied by BlockedPathRule (which runs earlier). The
 // returned Allow decision rides through the engine as an audit-only note.
 func (r *PathPatternRule) evalMCPPaths(ev *HookEvent) (Decision, bool, error) {
-	paths, err := ev.FilePaths()
+	call := ev.resolved()
+	paths, err := call.paths()
 	if err != nil {
 		return Decision{}, false, err
 	}
@@ -55,13 +47,14 @@ func (r *PathPatternRule) evalMCPPaths(ev *HookEvent) (Decision, bool, error) {
 }
 
 func (r *PathPatternRule) evalPaths(ev *HookEvent) (Decision, bool, error) {
-	paths, err := ev.FilePaths()
+	call := ev.resolved()
+	paths, err := call.paths()
 	if err != nil {
 		return Decision{}, false, err
 	}
-	write := writeStyleTools[ev.ToolName]
+	write := call.class == toolWrite
 	for _, raw := range paths {
-		canon, err := ev.canonicalize(raw)
+		canon, err := call.canonical(raw)
 		if err != nil {
 			return Decision{}, false, err
 		}
@@ -92,32 +85,11 @@ func (r *PathPatternRule) writeGuards(canon string) (Decision, bool) {
 }
 
 func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
-	var in struct {
-		Pattern string `json:"pattern"`
-		Path    string `json:"path"`
-		Glob    string `json:"glob"` // Grep's optional file filter
-	}
-	if len(ev.ToolInput) > 0 {
-		if err := json.Unmarshal(ev.ToolInput, &in); err != nil {
-			return Decision{}, false, fmt.Errorf("decode tool_input: %w", err)
-		}
-	}
-	// Test the raw pattern, Grep's glob filter, the base path, and the joins (the effective target),
-	// so both `Glob ~/.ssh/*` and `Glob path=~/.ssh pattern=*` (and `Grep glob=~/.ssh/*`) are caught.
-	candidates := []string{in.Pattern, in.Glob}
-	if in.Path != "" {
-		candidates = append(candidates, in.Path)
-		if in.Pattern != "" {
-			candidates = append(candidates, filepath.Join(in.Path, in.Pattern))
-		}
-		if in.Glob != "" {
-			candidates = append(candidates, filepath.Join(in.Path, in.Glob))
-		}
+	candidates, err := ev.resolved().glob()
+	if err != nil {
+		return Decision{}, false, err
 	}
 	for _, c := range candidates {
-		if c == "" {
-			continue
-		}
 		if reason, hit := classifySensitive(c); hit {
 			return r.deny(fmt.Sprintf("%s targets %s", ev.ToolName, reason)), true, nil
 		}

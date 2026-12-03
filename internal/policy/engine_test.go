@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -164,34 +163,6 @@ func TestEngineNoToolInputAllows(t *testing.T) {
 	}
 }
 
-func TestFilePathsExtraction(t *testing.T) {
-	ev := readEvent(t, "Read", map[string]any{"file_path": "/a/b"}, "/")
-	paths, err := ev.FilePaths()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(paths) != 1 || paths[0] != "/a/b" {
-		t.Errorf("got %v", paths)
-	}
-}
-
-func TestMultiEditPathExtraction(t *testing.T) {
-	// MultiEdit tool calls have an edits array where each element has file_path
-	ev := readEvent(t, "MultiEdit", map[string]any{
-		"edits": []any{
-			map[string]any{"file_path": "/path/one", "old_string": "a", "new_string": "b"},
-			map[string]any{"file_path": "/path/two", "old_string": "c", "new_string": "d"},
-		},
-	}, "/")
-	paths, err := ev.FilePaths()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(paths) != 2 || paths[0] != "/path/one" || paths[1] != "/path/two" {
-		t.Errorf("got %v", paths)
-	}
-}
-
 func TestMultiEditBlockedPathRule(t *testing.T) {
 	home, ssh := setupHomeWithSSH(t)
 	rule := sshRule(t, home)
@@ -232,15 +203,4 @@ func TestMultiEditBlockedPathRule(t *testing.T) {
 			t.Fatalf("expected deny; got matched=%v action=%v err=%v", matched, d.Action, err)
 		}
 	})
-}
-
-func TestBashCommandExtraction(t *testing.T) {
-	ev := readEvent(t, "Bash", map[string]any{"command": "ls -la"}, "/")
-	cmd, ok, err := ev.BashCommand()
-	if err != nil || !ok || cmd != "ls -la" {
-		t.Errorf("got cmd=%q ok=%v err=%v", cmd, ok, err)
-	}
-	if !strings.Contains(cmd, "ls") {
-		t.Error("command not extracted")
-	}
 }

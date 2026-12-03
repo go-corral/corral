@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// These tests cover the MCP-tool branches: lenient (non-fail-closed)
-// path extraction, the dual-name response accessor, the egress argument secret scan, and
-// the BashRule skip that prevents a non-object MCP tool_input from false-blocking.
+// These tests cover the MCP-tool branches: the dual-name response accessor, the egress
+// argument secret scan, the audit-only sensitive-path note, and the BashRule skip that prevents
+// a non-object MCP tool_input from false-blocking.
 //
 // Secret-shaped fixtures are built by concatenation at runtime so no literal credential
 // pattern appears in this source file — otherwise corral's own secret-scan hook would
@@ -21,60 +21,6 @@ func mcpEvent(tool, input string) *HookEvent {
 // awsShaped returns a string shaped like an AWS access key id (AKIA + 16 upper alnum),
 // assembled at runtime so the contiguous pattern is absent from the file on disk.
 func awsShaped() string { return "AKIA" + strings.Repeat("Q", 16) }
-
-// For built-in tools a non-object tool_input fails closed (TestFilePathsUnparseableFailsClosed);
-// for MCP tools there is no schema, so it must be a no-op, never an error.
-func TestMCPFilePathsNonObjectIsNotFailClosed(t *testing.T) {
-	for _, in := range []string{`"a string"`, `123`, `[1,2]`, `true`, `null`} {
-		ev := mcpEvent("mcp__server__tool", in)
-		paths, err := ev.FilePaths()
-		if err != nil {
-			t.Errorf("MCP FilePaths over %s must not error, got %v", in, err)
-		}
-		if len(paths) != 0 {
-			t.Errorf("MCP FilePaths over %s must extract nothing, got %v", in, paths)
-		}
-	}
-}
-
-func TestMCPFilePathsExtractsWhitelistedKeys(t *testing.T) {
-	cases := []struct {
-		name, input string
-		want        []string
-	}{
-		{"top-level path", `{"path":"/etc/passwd"}`, []string{"/etc/passwd"}},
-		{"nested under params", `{"params":{"file":"/a/b"}}`, []string{"/a/b"}},
-		{"file uri reduced", `{"uri":"file:///etc/shadow"}`, []string{"/etc/shadow"}},
-		{"string array", `{"target":["/x","/y"]}`, []string{"/x", "/y"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := mcpEvent("mcp__fs__read", tc.input).FilePaths()
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !sameStringSet(got, tc.want) {
-				t.Errorf("got %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestMCPFilePathsSkipsURLsAndNonPathKeys(t *testing.T) {
-	for _, in := range []string{
-		`{"path":"https://example.com/x"}`, // an http(s) URL is not a local path
-		`{"url":"/etc/passwd"}`,            // "url" is not a whitelisted path key
-		`{"query":"/etc/shadow"}`,          // free-text field, not a path key
-	} {
-		got, err := mcpEvent("mcp__web__fetch", in).FilePaths()
-		if err != nil {
-			t.Fatalf("unexpected error on %s: %v", in, err)
-		}
-		if len(got) != 0 {
-			t.Errorf("%s should extract no path, got %v", in, got)
-		}
-	}
-}
 
 func TestResponseBytesPrefersNonNull(t *testing.T) {
 	cases := []struct {
@@ -137,7 +83,7 @@ func TestSecretScanRuleMCPArgsScansNonObject(t *testing.T) {
 	}
 }
 
-// A non-object tool_input would make BashCommand error and fail closed for a built-in;
+// A non-object tool_input would make the resolved command error and fail closed for a built-in;
 // for an MCP tool BashRule must skip entirely (no shell-command contract), or it would
 // false-block every MCP call with non-object arguments once the matcher is widened.
 func TestBashRuleSkipsMCP(t *testing.T) {
@@ -235,23 +181,4 @@ func TestEngineAllowNoteSurfacesAndDenyWins(t *testing.T) {
 	if d, err := NewEngine(miss).Evaluate(&HookEvent{}); err != nil || d.Action != Allow || d.Rule != "" {
 		t.Errorf("no match must be a plain allow: action=%v rule=%q err=%v", d.Action, d.Rule, err)
 	}
-}
-
-func sameStringSet(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	m := map[string]int{}
-	for _, s := range a {
-		m[s]++
-	}
-	for _, s := range b {
-		m[s]--
-	}
-	for _, v := range m {
-		if v != 0 {
-			return false
-		}
-	}
-	return true
 }

@@ -33,6 +33,9 @@ func (e *Engine) RuleNames() []string {
 // wins over an earlier note. If no rule denies, the result is Allow (annotated with the first
 // note, if any). Any rule error is returned and must be treated as fail-closed by the caller.
 func (e *Engine) Evaluate(ev *HookEvent) (Decision, error) {
+	ev.call = newToolCall(ev)
+	defer func() { ev.call = nil }()
+
 	var note Decision
 	for _, r := range e.rules {
 		d, matched, err := r.Evaluate(ev)
@@ -77,12 +80,13 @@ func (r *BlockedPathRule) Name() string {
 }
 
 func (r *BlockedPathRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
-	paths, err := ev.FilePaths()
+	call := ev.resolved()
+	paths, err := call.paths()
 	if err != nil {
 		return Decision{}, false, err
 	}
 	for _, raw := range paths {
-		canon, err := ev.canonicalize(raw)
+		canon, err := call.canonical(raw)
 		if err != nil {
 			return Decision{}, false, err
 		}
