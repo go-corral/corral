@@ -15,6 +15,10 @@ import (
 	"testing"
 )
 
+func runHook(eng *Engine, r io.Reader, errw io.Writer) int {
+	return RunHookWith(eng, r, io.Discard, errw, PresentExit2)
+}
+
 func hookEngine(t *testing.T) (*Engine, string, string) {
 	t.Helper()
 	home, ssh := setupHomeWithSSH(t)
@@ -28,7 +32,7 @@ func runHookJSON(t *testing.T, eng *Engine, payload any) (int, string) {
 		t.Fatal(err)
 	}
 	var errBuf bytes.Buffer
-	code := RunHook(eng, bytes.NewReader(data), &errBuf)
+	code := runHook(eng, bytes.NewReader(data), &errBuf)
 	return code, errBuf.String()
 }
 
@@ -67,7 +71,7 @@ func TestRunHookBlocksSecret(t *testing.T) {
 func TestRunHookEmptyStdinFailsClosed(t *testing.T) {
 	eng, _, _ := hookEngine(t)
 	var errBuf bytes.Buffer
-	if code := RunHook(eng, strings.NewReader(""), &errBuf); code != ExitBlock {
+	if code := runHook(eng, strings.NewReader(""), &errBuf); code != ExitBlock {
 		t.Fatalf("empty stdin must fail closed (2), got %d", code)
 	}
 }
@@ -75,7 +79,7 @@ func TestRunHookEmptyStdinFailsClosed(t *testing.T) {
 func TestRunHookMalformedJSONFailsClosed(t *testing.T) {
 	eng, _, _ := hookEngine(t)
 	var errBuf bytes.Buffer
-	if code := RunHook(eng, strings.NewReader("{not json"), &errBuf); code != ExitBlock {
+	if code := runHook(eng, strings.NewReader("{not json"), &errBuf); code != ExitBlock {
 		t.Fatalf("malformed JSON must fail closed (2), got %d", code)
 	}
 }
@@ -84,7 +88,7 @@ func TestRunHookOversizedFailsClosed(t *testing.T) {
 	eng, _, _ := hookEngine(t)
 	big := bytes.Repeat([]byte("a"), MaxEventBytes+10)
 	var errBuf bytes.Buffer
-	if code := RunHook(eng, bytes.NewReader(big), &errBuf); code != ExitBlock {
+	if code := runHook(eng, bytes.NewReader(big), &errBuf); code != ExitBlock {
 		t.Fatalf("oversized input must fail closed (2), got %d", code)
 	}
 }
@@ -103,7 +107,7 @@ func TestRunHookNeverReturnsOtherCodes(t *testing.T) {
 	}
 	for i, in := range inputs {
 		var errBuf bytes.Buffer
-		code := RunHook(eng, bytes.NewReader(in), &errBuf)
+		code := runHook(eng, bytes.NewReader(in), &errBuf)
 		if code != ExitAllow && code != ExitBlock {
 			t.Errorf("input %d returned %d (must be 0 or 2)", i, code)
 		}
@@ -286,7 +290,7 @@ func TestRunHookRuleErrorFailsClosed(t *testing.T) {
 	eng := NewEngine(errRule{})
 	payload := mustJSON(map[string]any{"tool_name": "Read", "tool_input": map[string]any{"file_path": "/x"}, "cwd": "/"})
 	var errBuf bytes.Buffer
-	code := RunHook(eng, bytes.NewReader(payload), &errBuf)
+	code := runHook(eng, bytes.NewReader(payload), &errBuf)
 	if code != ExitBlock {
 		t.Fatalf("a propagated rule error must fail closed (block, %d), got %d", ExitBlock, code)
 	}
@@ -299,7 +303,7 @@ func TestRunHookPanicFailsClosed(t *testing.T) {
 	eng := NewEngine(panicRule{})
 	payload := mustJSON(map[string]any{"tool_name": "Read", "tool_input": map[string]any{"file_path": "/x"}, "cwd": "/"})
 	var errBuf bytes.Buffer
-	code := RunHook(eng, bytes.NewReader(payload), &errBuf)
+	code := runHook(eng, bytes.NewReader(payload), &errBuf)
 	if code != ExitBlock {
 		t.Fatalf("a panicking rule must fail closed (block, %d), got %d", ExitBlock, code)
 	}
@@ -410,7 +414,7 @@ func TestRunHookOnlyZeroOrTwo(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var errBuf bytes.Buffer
-			code := RunHook(eng, bytes.NewReader(tc.in), &errBuf)
+			code := runHook(eng, bytes.NewReader(tc.in), &errBuf)
 			if code != ExitAllow && code != ExitBlock {
 				t.Fatalf("input %q returned %d (must be %d or %d) — fail OPEN", tc.name, code, ExitAllow, ExitBlock)
 			}

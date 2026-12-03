@@ -2,6 +2,7 @@ package enforce
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -104,7 +105,7 @@ func TestNewEngineAlwaysBlockedUnion(t *testing.T) {
 			"cwd":             home,
 		})
 		var stderr strings.Builder
-		if code := policy.RunHook(eng, strings.NewReader(string(event)), &stderr); code != policy.ExitBlock {
+		if code := policy.RunHookWith(eng, strings.NewReader(string(event)), io.Discard, &stderr, policy.PresentExit2); code != policy.ExitBlock {
 			t.Errorf("%s must be blocked, got code %d (want %d)", tc.file, code, policy.ExitBlock)
 		}
 		if want := "[hook:" + tc.rule + "]"; !strings.Contains(stderr.String(), want) {
