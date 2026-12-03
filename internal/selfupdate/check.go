@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/go-corral/corral/internal/pathutil"
 )
 
 const DefaultInterval = 24 * time.Hour
 
 func StatePath(home string) string {
-	return filepath.Join(home, ".cache", "corral", "update-check.json")
+	return filepath.Join(pathutil.CacheDir(home), "update-check.json")
 }
 
 type checkState struct {

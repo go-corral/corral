@@ -126,7 +126,7 @@ func ensureMaskStub(home string) (string, error) {
 	if home == "" {
 		return "", errors.New("no HOME to place the mask stub under")
 	}
-	dir := filepath.Join(home, ".cache", "corral")
+	dir := pathutil.CacheDir(home)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}

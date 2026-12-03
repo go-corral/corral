@@ -78,5 +78,5 @@ func (c Config) Dir(realHome, agentConfigDir string) (dir string, enabled bool) 
 // DefaultPath is the sandbox's private $HOME when Path is unset: a persistent
 // ~/.cache/corral/home-<hash> keyed to the active agent's config dir.
 func DefaultPath(realHome, agentConfigDir string) string {
-	return filepath.Join(realHome, ".cache", "corral", "home-"+pathutil.ConfigDirKey(agentConfigDir))
+	return filepath.Join(pathutil.CacheDir(realHome), "home-"+pathutil.ConfigDirKey(agentConfigDir))
 }

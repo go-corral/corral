@@ -46,7 +46,7 @@ func materializeExtension(home, name string, data []byte) (string, error) {
 	if home == "" {
 		return "", errors.New("no home to place the policy extension under")
 	}
-	dir := filepath.Join(home, ".cache", "corral")
+	dir := pathutil.CacheDir(home)
 	path := filepath.Join(dir, name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err

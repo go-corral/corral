@@ -31,6 +31,7 @@ import (
 	// exec-credential plugins need no import. These run on the host during Mint/GC.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
+	"github.com/go-corral/corral/internal/pathutil"
 	"github.com/go-corral/corral/internal/providers/spec"
 	"github.com/go-corral/corral/internal/sandbox"
 )
@@ -890,7 +891,7 @@ func writeKubeconfig(path string, data []byte) error {
 // label spec.SanitizeLabel(sess.ID), and sanitizeDNS(SanitizeLabel(id)) == sanitizeDNS(id) for
 // every session ID. A path that doesn't round-trip is simply skipped — never names a foreign file.
 func kubeconfigPathFor(home, sessionID string) string {
-	return filepath.Join(home, ".cache", "corral", "kube", "config-"+sanitizeDNS(sessionID))
+	return filepath.Join(pathutil.CacheDir(home), "kube", "config-"+sanitizeDNS(sessionID))
 }
 
 // encodeResource/decodeResource round-trip a cluster key, a k8sResource, and its session ID

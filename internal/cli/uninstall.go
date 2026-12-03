@@ -14,6 +14,7 @@ import (
 	"github.com/go-corral/corral/internal/audit"
 	"github.com/go-corral/corral/internal/cli/report"
 	"github.com/go-corral/corral/internal/config"
+	"github.com/go-corral/corral/internal/pathutil"
 	"github.com/go-corral/corral/internal/providers"
 	"github.com/go-corral/corral/internal/sandbox"
 	"github.com/go-corral/corral/internal/trust"
@@ -188,8 +189,6 @@ func defaultGlobalConfigPath(home string) string {
 	return filepath.Join(home, ".config", "corral", "config.yml")
 }
 
-func corralCacheDir(home string) string { return filepath.Join(home, ".cache", "corral") }
-
 // collectAgentEnforcement asks every known agent whether corral's enforcement is registered
 // via a DryRun+Remove Sync (writes nothing).
 func collectAgentEnforcement(home string, host map[string]string) []agentEnforcement {
@@ -212,7 +211,7 @@ func collectAgentEnforcement(home string, host map[string]string) []agentEnforce
 }
 
 func collectCacheFootprint(home string) cacheFootprint {
-	out := cacheFootprint{Dir: corralCacheDir(home)}
+	out := cacheFootprint{Dir: pathutil.CacheDir(home)}
 	entries, err := os.ReadDir(out.Dir)
 	if err != nil {
 		return out
