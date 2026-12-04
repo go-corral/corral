@@ -18,6 +18,11 @@ func ConfigDirKey(agentConfigDir string) string {
 	return hex.EncodeToString(sum[:4])
 }
 
+// CacheDir is corral's host cache directory under home.
+func CacheDir(home string) string {
+	return filepath.Join(home, ".cache", "corral")
+}
+
 func nestedUnder(p, dir string) bool {
 	return len(p) > len(dir) &&
 		p[:len(dir)] == dir &&
