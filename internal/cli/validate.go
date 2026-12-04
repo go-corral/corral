@@ -73,13 +73,13 @@ func cmdValidate(args []string, version string) int {
 		list:     *list,
 		cfg:      cfg,
 		sources:  sources,
-		states:   trustStates(trustEntries(sources)),
+		states:   trustStates(home, trustEntries(sources)),
 		home:     home,
 		wd:       wd,
 		extras:   resolvedFloorExtras(home),
 		// Hook executables are hashed for their approval state, never executed.
 		execs:    collectHookExecs(cfg, wd),
-		warnings: append(validateWarnings(cfg, home, env), trustWarnings(cfg, sources)...),
+		warnings: append(validateWarnings(cfg, home, env), trustWarnings(cfg, home, sources)...),
 	}
 	v.privHome, _ = cfg.Providers.Home.Dir(home, cfg.AgentConfigDir(home, env))
 	writeValidate(os.Stdout, report.StyleFor(os.Stdout), v)

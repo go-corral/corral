@@ -43,7 +43,7 @@ func cmdDoctor(args []string, version string) int {
 	cfg, sources, cfgErr := loadConfig(nil)
 	areas := []doctorArea{
 		sandboxArea(*backendFlag),
-		configArea(cfg, sources, cfgErr),
+		configArea(cfg, sources, cfgErr, home),
 		agentsArea(cfg, cfgErr, home, homeErr),
 		providersArea(cfg, cfgErr, home),
 		environmentArea(),
@@ -72,7 +72,7 @@ func sandboxArea(override string) doctorArea {
 
 // configArea reports config validity and the approval state of repo layers and
 // session-hook executables.
-func configArea(cfg *config.Config, sources []config.Source, err error) doctorArea {
+func configArea(cfg *config.Config, sources []config.Source, err error, home string) doctorArea {
 	a := doctorArea{name: "config", summary: "valid"}
 	if err != nil {
 		a.checks = []health.Check{{State: health.Fail, Label: "config", Value: "invalid", Reason: err.Error(), Fix: "corral validate"}}
@@ -88,7 +88,7 @@ func configArea(cfg *config.Config, sources []config.Source, err error) doctorAr
 	if len(kinds) > 0 {
 		a.summary = strings.Join(kinds, " + ") + " valid"
 	}
-	a.checks = append(a.checks, trustWarnings(cfg, sources)...)
+	a.checks = append(a.checks, trustWarnings(cfg, home, sources)...)
 	return a
 }
 

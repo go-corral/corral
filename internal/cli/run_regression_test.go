@@ -87,20 +87,6 @@ func TestExitCodeNonzero(t *testing.T) {
 	}
 }
 
-// An exec.ExitError from a signal returns 128 + signal number.
-func TestExitCodeSignalMapping(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping signal test in short mode")
-	}
-	cmd := exec.Command("sh", "-c", "kill -TERM $$")
-	err := cmd.Run()
-	code := exitCode(err)
-	expectedCode := 128 + 15
-	if code != expectedCode {
-		t.Errorf("SIGTERM: got code %d, want %d (128 + 15)", code, expectedCode)
-	}
-}
-
 // waitStatus is the single place the child's exit code and the signaled flag are derived
 // (the SessionExit runSupervised hands post-session hooks). Assert both halves for the
 // three cases: clean exit, non-zero exit, and signal kill — the code half must still match
