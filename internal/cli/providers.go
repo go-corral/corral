@@ -60,8 +60,6 @@ func newSession(home, project string) providers.Session {
 // Concurrent launches always differ (distinct pids); the random suffix guards pid reuse.
 func sessionID() string {
 	var b [4]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("%d", os.Getpid())
-	}
+	_, _ = rand.Read(b[:])
 	return fmt.Sprintf("%d-%s", os.Getpid(), hex.EncodeToString(b[:]))
 }
