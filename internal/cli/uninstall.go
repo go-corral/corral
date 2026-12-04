@@ -225,6 +225,7 @@ func collectCacheFootprint(home string) cacheFootprint {
 	return out
 }
 
+// treeSize is the recursive size of a file or directory, best-effort.
 func treeSize(path string) int64 {
 	var total int64
 	_ = filepath.WalkDir(path, func(_ string, d os.DirEntry, err error) error {

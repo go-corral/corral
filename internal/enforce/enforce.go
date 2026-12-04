@@ -100,7 +100,8 @@ type policyFiles struct {
 	ai        policy.AIIgnoreDiscovery
 }
 
-// readPolicyFiles reads the policy files on the host.
+// readPolicyFiles reads the policy files on the host. Best-effort: an unreadable file
+// contributes nothing.
 func readPolicyFiles(in Inputs) policyFiles {
 	return policyFiles{
 		hookPaths: agents.LookupOrDefault(in.Config.EffectiveAgent()).ProtectedPaths(in.Config.AgentConfigDir(in.Home, in.Env)),
@@ -139,7 +140,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	// every registered agent's drives the defense-in-depth path-segment scan.
 	footprint, allFootprints := agentFootprints(cfg)
 
-	// Repo-level AI ignore globs, rooted at the directory that holds the sources.
+	// Repo-level AI ignore globs, rooted at the directory that holds the sources. Best-effort.
 	ai := files.ai
 	aiRoot := ""
 	if ai.Dir != "" {
@@ -156,6 +157,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	}
 
 	// Canonical audit-log base: the live log and all its rotated backups are prefix-protected.
+	// An unresolvable path cannot hold a log, so it needs no protection.
 	auditBase, _ := policy.CanonicalizeRootIn(fsys, in.AuditPath, "")
 
 	sp := policy.SelfProtect{
@@ -254,7 +256,8 @@ func buildAuditor(cfg *config.Config, auditPath string) policy.AuditFunc {
 }
 
 // auditProtectedPaths returns self-protect entries for the audit log at base and its backups,
-// canonicalized in fsys.
+// canonicalized in fsys. Unresolvable paths are skipped: they cannot hold a log, so there is
+// nothing to protect.
 func auditProtectedPaths(base string, fsys policy.FS) map[string]string {
 	out := map[string]string{}
 	add := func(p, reason string) {
