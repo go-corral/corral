@@ -47,10 +47,7 @@ func TestCmdGCHomeLookupError(t *testing.T) {
 		}
 	})
 
-	if !strings.Contains(errOut, "cannot resolve") || !strings.Contains(errOut, "home") {
-		t.Logf("error message: %q", errOut)
-		if !strings.Contains(errOut, "resolve home") && !strings.Contains(errOut, "HOME") {
-			t.Errorf("error should mention home resolution, got: %q", errOut)
-		}
+	if !strings.Contains(errOut, "✗ load config: resolve home:") {
+		t.Errorf("error should mention home resolution, got: %q", errOut)
 	}
 }
