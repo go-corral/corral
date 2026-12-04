@@ -40,10 +40,6 @@ const (
 // panic or error inside it never changes the allow/deny outcome.
 type AuditFunc func(ev *HookEvent, dec Decision)
 
-func RunHook(eng *Engine, r io.Reader, errw io.Writer) int {
-	return RunHookWith(eng, r, io.Discard, errw, PresentExit2)
-}
-
 func RunHookWith(eng *Engine, r io.Reader, out, errw io.Writer, present Presentation) int {
 	return RunHookWithAudit(eng, nil, OSFS{}, r, out, errw, present)
 }
