@@ -271,14 +271,11 @@ func checkRepoConfigTrust(sources []config.Source, execs hookExecs, kubes kubeco
 }
 
 // trustStates returns the approval state of each trust entry.
-func trustStates(entries []trust.Entry) map[string]trust.State {
+func trustStates(home string, entries []trust.Entry) map[string]trust.State {
 	if len(entries) == 0 {
 		return nil
 	}
-	store, err := trustStore()
-	if err != nil {
-		return nil
-	}
+	store := trust.NewStore(trust.DefaultDir(home))
 	out := make(map[string]trust.State, len(entries))
 	for _, r := range store.Check(entries) {
 		out[r.Path] = r.State
@@ -289,9 +286,9 @@ func trustStates(entries []trust.Entry) map[string]trust.State {
 // trustWarnings warns about each repo config layer, session-hook executable, and gated
 // kubeconfig that is not approved or changed since approval, and about each hook executable
 // and gated kubeconfig corral cannot read.
-func trustWarnings(cfg *config.Config, sources []config.Source) []health.Check {
+func trustWarnings(cfg *config.Config, home string, sources []config.Source) []health.Check {
 	var out []health.Check
-	states := trustStates(trustEntries(sources))
+	states := trustStates(home, trustEntries(sources))
 	for _, s := range sources {
 		if st, ok := states[s.Path]; ok && st != trust.StateApproved {
 			out = append(out, trustCheck(s.Kind, reportText(s.Path), st, "run or sync"))
@@ -303,7 +300,7 @@ func trustWarnings(cfg *config.Config, sources []config.Source) []health.Check {
 		return out
 	}
 	execs := collectHookExecs(cfg, wd)
-	hookStates := trustStates(execs.entries)
+	hookStates := trustStates(home, execs.entries)
 	for _, p := range execs.sortedAttrPaths() {
 		st, noted := hookStates[p]
 		switch {
@@ -315,12 +312,9 @@ func trustWarnings(cfg *config.Config, sources []config.Source) []health.Check {
 		}
 	}
 
-	var privHome string
-	if home, herr := os.UserHomeDir(); herr == nil {
-		privHome, _ = cfg.Providers.Home.Dir(home, cfg.AgentConfigDir(home, envMap()))
-	}
+	privHome, _ := cfg.Providers.Home.Dir(home, cfg.AgentConfigDir(home, envMap()))
 	kubes := collectKubeconfigs(cfg, wd, privHome)
-	kubeStates := trustStates(kubes.entries)
+	kubeStates := trustStates(home, kubes.entries)
 	for _, p := range slices.Sorted(maps.Keys(kubes.attr)) {
 		st, noted := kubeStates[p]
 		switch {
