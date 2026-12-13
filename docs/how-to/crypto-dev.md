@@ -77,7 +77,6 @@ An exemption removes only the check of its own section. These keep their verdict
 - **Always-blocked paths.** `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.config/gcloud`, and `~/.azure` stay masked, and a `providers.block` entry stays blocked. A skip root never exempts them from the path check.
 - **Withheld Bash and Grep output.** `cat testdata/server.pem` runs in an exempt tree, but the output scan replaces the result under `response-secret`. `Grep` output gets the same treatment. The `Read` tool is the way to show a key file to the agent.
 - **MCP arguments.** The content scan scans MCP arguments, and no exemption applies. Use a placeholder or an environment variable reference instead of a value.
-- **Words corral cannot resolve.** The path check keeps its deny for the values in the next section.
 
 ## Values that are never exempt
 
