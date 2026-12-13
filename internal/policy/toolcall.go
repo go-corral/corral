@@ -20,7 +20,7 @@ type toolCall struct {
 	paths    func() ([]string, error)
 	contents func() ([]string, error)
 	command  func() (string, error)
-	glob     func() ([]string, error)
+	glob     func() ([]searchCandidate, error)
 
 	canon map[string]canonResult
 }
@@ -221,10 +221,17 @@ func (c *toolCall) decodeCommand() (string, error) {
 	return fieldString(f.Command)
 }
 
+// searchCandidate is one value of a search call. raw is the value as given, base the search path it
+// resolves against, and text the value to classify, which is base joined with raw when joined is set.
+type searchCandidate struct {
+	text, raw, base string
+	joined          bool
+}
+
 // decodeGlob returns the non-empty patterns a search tool could act on: the raw pattern, Grep's glob
 // filter, the base path, and the joins (the effective target), so both `Glob ~/.ssh/*` and
 // `Glob path=~/.ssh pattern=*` (and `Grep glob=~/.ssh/*`) are caught.
-func (c *toolCall) decodeGlob() ([]string, error) {
+func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 	f, err := c.fields()
 	if err != nil {
 		return nil, err
@@ -241,18 +248,18 @@ func (c *toolCall) decodeGlob() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []string
-	for _, s := range []string{pattern, glob, path} {
+	var out []searchCandidate
+	for _, s := range []string{pattern, glob} {
 		if s != "" {
-			out = append(out, s)
+			out = append(out, searchCandidate{text: s, raw: s, base: path})
 		}
 	}
 	if path != "" {
-		if pattern != "" {
-			out = append(out, filepath.Join(path, pattern))
-		}
-		if glob != "" {
-			out = append(out, filepath.Join(path, glob))
+		out = append(out, searchCandidate{text: path, raw: path})
+		for _, s := range []string{pattern, glob} {
+			if s != "" {
+				out = append(out, searchCandidate{text: filepath.Join(path, s), raw: s, base: path, joined: true})
+			}
 		}
 	}
 	return out, nil

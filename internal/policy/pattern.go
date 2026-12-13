@@ -1,12 +1,16 @@
 package policy
 
-import "fmt"
+import (
+	"fmt"
+	"path/filepath"
+)
 
 // PathPatternRule denies credential-shaped paths by name over canonicalized paths. Writes also
 // protect /etc and corral's config and runtime files from changes that could disable enforcement.
 // BlockedPathRule handles always-blocked directories; this rule adds file and non-home cases.
 type PathPatternRule struct {
 	SelfProtect SelfProtect
+	Exemption   Exemption
 }
 
 func (r *PathPatternRule) Name() string { return "path-pattern" }
@@ -59,7 +63,9 @@ func (r *PathPatternRule) evalPaths(ev *HookEvent) (Decision, bool, error) {
 			return Decision{}, false, err
 		}
 		if reason, hit := classifySensitive(canon); hit {
-			return r.deny(fmt.Sprintf("%s is %s (resolved %q)", canon, reason, raw)), true, nil
+			if exempt, pattern := r.Exemption.checkFile(raw, canon); !exempt {
+				return r.deny(fmt.Sprintf("%s is %s%s (resolved %q)", canon, reason, r.Exemption.includeSuffix(pattern), raw)), true, nil
+			}
 		}
 		if write {
 			if d, hit := r.writeGuards(canon); hit {
@@ -90,11 +96,37 @@ func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
 		return Decision{}, false, err
 	}
 	for _, c := range candidates {
-		if reason, hit := classifySensitive(c); hit {
-			return r.deny(fmt.Sprintf("%s targets %s", ev.ToolName, reason)), true, nil
+		if reason, hit := classifySensitive(c.text); hit {
+			exempt, pattern, err := r.searchExemption(ev, c)
+			if err != nil {
+				return Decision{}, false, err
+			}
+			if !exempt {
+				return r.deny(fmt.Sprintf("%s targets %s%s", ev.ToolName, reason, r.Exemption.includeSuffix(pattern))), true, nil
+			}
 		}
 	}
 	return Decision{}, false, nil
+}
+
+func (r *PathPatternRule) searchExemption(ev *HookEvent, c searchCandidate) (bool, string, error) {
+	if len(r.Exemption.SkipRoots) == 0 || !resolvableValue(c.raw) {
+		return false, "", nil
+	}
+	dir := ev.Cwd
+	if c.base != "" && (c.joined || !filepath.IsAbs(c.raw)) {
+		if !resolvableValue(c.base) {
+			return false, "", nil
+		}
+		if !c.joined {
+			var err error
+			dir, err = lexicalAbs(c.base, dir)
+			if err != nil {
+				return false, "", err
+			}
+		}
+	}
+	return r.Exemption.checkRaw(ev.fs(), c.text, dir)
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {

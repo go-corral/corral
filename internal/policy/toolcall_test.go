@@ -97,7 +97,14 @@ func TestToolCallResolution(t *testing.T) {
 			}
 			checkResolved(t, "paths", call.paths, tt.paths, tt.pathsErr)
 			checkResolved(t, "contents", call.contents, tt.contents, tt.contentsErr)
-			checkResolved(t, "glob", call.glob, tt.glob, tt.globErr)
+			checkResolved(t, "glob", func() ([]string, error) {
+				candidates, err := call.glob()
+				var texts []string
+				for _, c := range candidates {
+					texts = append(texts, c.text)
+				}
+				return texts, err
+			}, tt.glob, tt.globErr)
 
 			got, err := call.command()
 			if (err != nil) != tt.commandErr {
