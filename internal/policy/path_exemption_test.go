@@ -256,7 +256,8 @@ func TestPathExemptionCanonicalizationErrors(t *testing.T) {
 
 func TestPathExemptionFixes(t *testing.T) {
 	if fix := Fixes["bash"]; !strings.HasPrefix(fix, "None, by design.") || !strings.Contains(fix, "`policy.pathPattern.skipPaths`") ||
-		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, a variable, or a glob.") {
+		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, a variable, or a glob.") ||
+		!strings.Contains(fix, "does not help for `ln` or for a command whose name is a variable.") {
 		t.Errorf("Bash fix = %q", fix)
 	}
 	for _, want := range []string{"`policy.pathPattern.skipPaths`", "`includePaths`", "If the directory is already there, use a literal path, or search a directory that has no blocked path below it.", "`/etc`", "corral's own files"} {
