@@ -111,7 +111,7 @@ func TestBashPathExemptions(t *testing.T) {
 		{"strings @/srv/keys/server.pem", true, false},
 		{"cat testdata/link/../a.pem", true, false},
 		{"echo x > /repo/testdata/link/../.env", true, false},
-		{"cat ../repo/testdata/a.pem", false, false},
+		{"cat ../repo/testdata/a.pem", true, false},
 		{"cat ./testdata/a..b.pem", false, false},
 		{"echo x > .corral.yml", true, false},
 		{"echo x > testdata/raw.pem", true, false},
@@ -260,7 +260,7 @@ func TestPathExemptionCanonicalizationErrors(t *testing.T) {
 
 func TestPathExemptionFixes(t *testing.T) {
 	if fix := Fixes["bash"]; !strings.HasPrefix(fix, "None, by design.") || !strings.Contains(fix, "`policy.pathPattern.skipPaths`") ||
-		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, a variable, or a glob.") ||
+		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, `..`, a variable, or a glob.") ||
 		!strings.Contains(fix, "does not help for `ln` or for a command whose name is a variable.") {
 		t.Errorf("Bash fix = %q", fix)
 	}

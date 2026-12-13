@@ -3,6 +3,7 @@ package policy
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -441,8 +442,8 @@ func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
 		(p.mayChangeDir && !filepath.IsAbs(text)) {
 		return false, ""
 	}
-	// The kernel resolves link/.. from the target of link, but canon drops both segments.
-	if strings.Contains(strings.TrimLeft(text, "./")+"/", "/../") {
+	// The kernel resolves .. from the target of a symlink, but canon drops the segment before it.
+	if slices.Contains(strings.Split(text, "/"), "..") {
 		return false, ""
 	}
 	// The shell uses a glob that matches no file as a literal path.
