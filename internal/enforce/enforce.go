@@ -128,7 +128,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	if err != nil {
 		return nil, err
 	}
-	skip, err := canonicalizeAll(cfg.Policy.SecretScan.SkipPaths, fsys)
+	scanExemption, err := buildExemption(fsys, "policy.secretScan", cfg.Policy.SecretScan.SkipPaths, cfg.Policy.SecretScan.IncludePaths)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		// Content secret scan: known formats always on; entropy heuristic on positive threshold.
 		&policy.SecretScanRule{
 			EntropyThreshold: cfg.Policy.SecretScan.EntropyThreshold,
-			SkipRoots:        skip,
+			Exemption:        scanExemption,
 		},
 	)
 	return eng, nil

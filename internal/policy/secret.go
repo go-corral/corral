@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -331,9 +332,9 @@ func ScanPromptText(text []byte, entropyThreshold float64, maxScanBytes int64) (
 // it scans the content being persisted; for Read it scans the target file's bytes, catching a
 // secret in a renamed file the path-pattern gates would miss.
 type SecretScanRule struct {
-	EntropyThreshold float64  // >0 enables the high-entropy heuristic; 0 = known formats only
-	MaxScanBytes     int64    // caps how much of a file is read for the Read scan; 0 → 1 MiB
-	SkipRoots        []string // canonical directory prefixes exempt from scanning
+	EntropyThreshold float64 // >0 enables the high-entropy heuristic; 0 = known formats only
+	MaxScanBytes     int64   // caps how much of a file is read for the Read scan; 0 → 1 MiB
+	Exemption        Exemption
 }
 
 func (r *SecretScanRule) Name() string { return "secret-scan" }
@@ -376,14 +377,43 @@ func (r *SecretScanRule) evalWrite(ev *HookEvent) (Decision, bool, error) {
 	}
 	for _, c := range contents {
 		if res, hit := scanSecrets([]byte(c), r.EntropyThreshold); hit {
+			exempt, target, err := r.writeExemption(ev.resolved())
+			if err != nil || exempt {
+				return Decision{}, false, err
+			}
 			return Decision{
 				Action: Deny,
 				Rule:   r.Name(),
-				Reason: fmt.Sprintf("the content being written contains %s", res.kind),
+				Reason: fmt.Sprintf("the content being written%s contains %s", target, res.kind),
 			}, true, nil
 		}
 	}
 	return Decision{}, false, nil
+}
+
+// writeExemption reports whether every target path of a write is exempt. For a re-included path,
+// target names the path and the pattern for the deny reason.
+func (r *SecretScanRule) writeExemption(call *toolCall) (exempt bool, target string, err error) {
+	if len(r.Exemption.SkipRoots) == 0 {
+		return false, "", nil
+	}
+	paths, err := call.paths()
+	if err != nil {
+		return false, "", err
+	}
+	for _, raw := range paths {
+		canon, err := call.canonical(raw)
+		if err != nil {
+			return false, "", err
+		}
+		if ok, pattern := r.exempt(raw, canon); !ok {
+			if pattern != "" {
+				target = " to " + canon + r.Exemption.includeSuffix(pattern) + ","
+			}
+			return false, target, nil
+		}
+	}
+	return len(paths) > 0, "", nil
 }
 
 func (r *SecretScanRule) evalRead(ev *HookEvent) (Decision, bool, error) {
@@ -397,7 +427,8 @@ func (r *SecretScanRule) evalRead(ev *HookEvent) (Decision, bool, error) {
 		if err != nil {
 			return Decision{}, false, err
 		}
-		if r.skip(canon) {
+		exempt, pattern := r.exempt(raw, canon)
+		if exempt {
 			continue
 		}
 		res, hit, serr := r.scanFile(ev.fs(), canon)
@@ -406,23 +437,27 @@ func (r *SecretScanRule) evalRead(ev *HookEvent) (Decision, bool, error) {
 			continue
 		}
 		if hit {
+			target := canon
+			if pattern != "" {
+				target += r.Exemption.includeSuffix(pattern) + ","
+			}
 			return Decision{
 				Action: Deny,
 				Rule:   r.Name(),
-				Reason: fmt.Sprintf("%s appears to contain %s (resolved %q)", canon, res.kind, raw),
+				Reason: fmt.Sprintf("%s appears to contain %s (resolved %q)", target, res.kind, raw),
 			}, true, nil
 		}
 	}
 	return Decision{}, false, nil
 }
 
-func (r *SecretScanRule) skip(canon string) bool {
-	for _, root := range r.SkipRoots {
-		if Within(canon, root) {
-			return true
-		}
+// exempt does not trust the canonical path of a value with a leading ~: it is under cwd, but the
+// tool can expand the ~ itself.
+func (r *SecretScanRule) exempt(raw, canon string) (exempt bool, includedBy string) {
+	if strings.HasPrefix(raw, "~") {
+		return false, ""
 	}
-	return false
+	return r.Exemption.check(canon, false)
 }
 
 // scanFile reads up to the byte cap from a regular file in fsys and scans it. Non-regular files are skipped.

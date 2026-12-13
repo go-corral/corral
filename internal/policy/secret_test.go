@@ -137,7 +137,7 @@ func TestSecretScanRuleSkipRoots(t *testing.T) {
 	if err := os.WriteFile(p, []byte("AKIAIOSFODNN7EXAMPLE"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := &SecretScanRule{SkipRoots: []string{canonDir}}
+	r := &SecretScanRule{Exemption: Exemption{SkipRoots: []string{canonDir}}}
 	if _, matched, err := r.Evaluate(toolEvent(t, "Read", map[string]any{"file_path": p})); err != nil || matched {
 		t.Errorf("a file under a skip-root must not be scanned (matched=%v err=%v)", matched, err)
 	}
