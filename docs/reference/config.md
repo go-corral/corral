@@ -663,7 +663,7 @@ The canonical form of a literal path decides the exemption. A literal path throu
 
 For `Glob` and `Grep`, the last segment of each `pattern` or `glob` counts as a glob segment. The directory before the first glob segment decides the exemption. The same rule applies to values joined with `path`. The `path` value itself stays a directory.
 
-A `Grep` `glob` with a space or comma is never exempt. A relative word of `ln` is never exempt. Use absolute paths for sensitive `ln` operands.
+Some values are never exempt. See [Values that are never exempt](../how-to/crypto-dev.md#values-that-are-never-exempt).
 
 An exemption does not change these rules or scans:
 
