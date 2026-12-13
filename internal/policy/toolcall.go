@@ -265,24 +265,22 @@ func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 			continue
 		}
 		var fixed string
-		multiFilter := i == 1 && c.ev.ToolName == "Grep" && strings.ContainsAny(s, " ,")
-		if !multiFilter {
+		// Grep splits glob at whitespace and commas, and a leading ! selects every other file.
+		unresolvable := i == 1 && c.ev.ToolName == "Grep" && (strings.ContainsAny(s, ", \t\r\n") || strings.HasPrefix(s, "!"))
+		if !unresolvable {
 			fixed = searchFilterDir(s)
 		}
 		var joined string
 		if baseOK && fixed != "" {
 			joined = filepath.Join(path, fixed)
 		}
+		target := fixed
 		if path != "" && !filepath.IsAbs(s) {
-			cand := candidate(s, joined)
-			out = append(out, cand)
-			cand.text = filepath.Join(path, s)
-			out = append(out, cand)
-		} else {
-			out = append(out, candidate(s, fixed))
-			if path != "" {
-				out = append(out, candidate(filepath.Join(path, s), joined))
-			}
+			target = joined
+		}
+		out = append(out, candidate(s, target))
+		if path != "" {
+			out = append(out, candidate(filepath.Join(path, s), joined))
 		}
 	}
 	if path != "" {
