@@ -84,6 +84,10 @@ policy:
   secretScan:
     entropyThreshold: 0
     skipPaths: []
+    includePaths: []
+  pathPattern:
+    skipPaths: []
+    includePaths: []
   audit:
     path: ""
     rotateInterval: 1w
@@ -642,7 +646,28 @@ grants:
 
 ### `policy`
 
-Tunes the hook-side policy engine.
+Tunes the hook-side policy engine. Two hook rules check credentials. The content scan (`secret-scan`) reads the bytes of a file that `Read` opens and the content that file tools write. The path check (`path-pattern`) looks at path names such as `*.pem`, `.env`, or a `.ssh` component; it applies to file tools, `Glob`, `Grep`, and the path words of a Bash command. A repository that holds test keys, certificates, and `.env` fixtures can exempt its own directories from each check. See [Work with test keys and fixtures](../how-to/crypto-dev.md).
+
+`policy.secretScan` and `policy.pathPattern` each take a `skipPaths` list of directory roots and an `includePaths` list of glob patterns. A path at or under a skip root of a check is exempt from that check, unless an include pattern of that check matches it. Include wins over skip, whatever the order of the entries. A pattern that matches a directory covers everything under it. An exemption removes only its own check.
+
+The four lists resolve the same way:
+
+- An entry is an absolute path, `~`, a path that starts with `~/`, or a relative path. A relative entry resolves against the directory of the config file that defines it, before the layers merge. This includes the entries of the `profiles` of that file. So `"."` in a repository's `.corral.yml` means the repository directory at any checkout location, and `testdata` means the directory next to the config file.
+- `~` and entries that start with `~/` expand to the home directory when corral loads config. Put `"~"` in quotes, because YAML reads an unquoted `~` as null. At launch that is the host home directory. With the home provider enabled, `$HOME` inside a session is the sandbox-private home, so a corral command there resolves `~` to the sandbox-private home.
+- A glob character in the directory that a relative or `~` entry resolves against, such as a directory named `app[1]`, matches only itself.
+- Config load fails on an empty entry, on an entry that starts with `~` but is neither `~` nor starts with `~/`, such as `~bob/keys`, and on a malformed `includePaths` pattern. The error names the config key and the entry.
+
+An `includePaths` pattern matches segment by segment: `**` matches zero or more whole segments, and any other segment matches one segment with `*`, `?`, and `[...]`. A relative pattern starts at the directory of the config file, so `"*.pem"` matches key files next to that file and `"**/*.pem"` matches at any depth under it. A pattern has no effect outside the skip roots.
+
+The canonical form of a path decides the exemption, not the path as given in the call. A symlink inside an exempt tree that resolves outside it does not get the exemption.
+
+An exemption does not change these rules or scans:
+
+- the always-blocked paths and the `providers.block` entries. A skip root never exempts them from the path check;
+- AI-ignore rules;
+- the protection of corral's own files and the `/etc` write guard;
+- the Bash construct rules, such as pipe-to-shell;
+- the scans of tool output, prompts, and MCP arguments.
 
 #### `policy.secretScan`
 
@@ -650,8 +675,13 @@ Tunes the hook-side policy engine.
   high-entropy heuristic at that bits-per-byte threshold. A threshold around `4.0` to
   `4.5` is typical for base64. `0` scans only known credential formats. Negative values
   are rejected.
-- **`skipPaths`** (list of absolute or `~`-relative directories, default `[]`): paths
-  exempt from content scanning.
+- **`skipPaths`** (list of paths, default `[]`): directory roots that the content scan exempts. The scan does not read a file at or under a skip root, and a file-tool write to it is not denied by the content scan.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip root for the content scan.
+
+#### `policy.pathPattern`
+
+- **`skipPaths`** (list of paths, default `[]`): directory roots that the path check exempts. The check does not deny a sensitive path name at or under a skip root.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip root for the path check.
 
 #### `policy.audit`
 
