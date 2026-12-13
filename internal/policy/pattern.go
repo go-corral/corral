@@ -1,9 +1,6 @@
 package policy
 
-import (
-	"fmt"
-	"path/filepath"
-)
+import "fmt"
 
 // PathPatternRule denies credential-shaped paths by name over canonicalized paths. Writes also
 // protect /etc and corral's config and runtime files from changes that could disable enforcement.
@@ -110,23 +107,10 @@ func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
 }
 
 func (r *PathPatternRule) searchExemption(ev *HookEvent, c searchCandidate) (bool, string, error) {
-	if len(r.Exemption.SkipRoots) == 0 || !resolvableValue(c.raw) {
+	if (c.source != "" && !resolvableValue(c.source)) || (c.base != "" && !resolvableValue(c.base)) {
 		return false, "", nil
 	}
-	dir := ev.Cwd
-	if c.base != "" && (c.joined || !filepath.IsAbs(c.raw)) {
-		if !resolvableValue(c.base) {
-			return false, "", nil
-		}
-		if !c.joined {
-			var err error
-			dir, err = lexicalAbs(c.base, dir)
-			if err != nil {
-				return false, "", err
-			}
-		}
-	}
-	return r.Exemption.checkRaw(ev.fs(), c.text, dir, c.tree)
+	return r.Exemption.checkRaw(ev.fs(), c.text, c.dir, c.tree)
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {

@@ -221,11 +221,10 @@ func (c *toolCall) decodeCommand() (string, error) {
 	return fieldString(f.Command)
 }
 
-// searchCandidate is one value of a search call. raw is the value as given, base the search path it
-// resolves against, and text the value to classify, which is base joined with raw when joined is set.
 type searchCandidate struct {
-	text, raw, base string
-	joined, tree    bool
+	text, dir    string
+	source, base string // original inputs that a join or clean can obscure
+	tree         bool
 }
 
 // decodeGlob returns the non-empty patterns a search tool could act on: the raw pattern, Grep's glob
@@ -248,17 +247,26 @@ func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 	if err != nil {
 		return nil, err
 	}
+	cwd := c.ev.Cwd
 	var out []searchCandidate
 	for _, s := range []string{pattern, glob} {
-		if s != "" {
-			out = append(out, searchCandidate{text: s, raw: s, base: path})
+		if s == "" {
+			continue
 		}
+		candidate := searchCandidate{text: s, dir: cwd}
+		if path != "" && !filepath.IsAbs(s) {
+			candidate.base, candidate.dir = path, path
+			if !filepath.IsAbs(path) {
+				candidate.dir = filepath.Join(cwd, path)
+			}
+		}
+		out = append(out, candidate)
 	}
 	if path != "" {
-		out = append(out, searchCandidate{text: path, raw: path, tree: true})
+		out = append(out, searchCandidate{text: path, dir: cwd, tree: true})
 		for _, s := range []string{pattern, glob} {
 			if s != "" {
-				out = append(out, searchCandidate{text: filepath.Join(path, s), raw: s, base: path, joined: true})
+				out = append(out, searchCandidate{text: filepath.Join(path, s), dir: cwd, source: s, base: path})
 			}
 		}
 	}

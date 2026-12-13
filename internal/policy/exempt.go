@@ -22,9 +22,6 @@ type IncludePattern struct {
 }
 
 func CompileIncludePattern(fsys FS, pattern string) (IncludePattern, error) {
-	if !filepath.IsAbs(pattern) {
-		return IncludePattern{}, fmt.Errorf("include pattern %q is not absolute", pattern)
-	}
 	for _, seg := range strings.Split(pattern, "/") {
 		if _, err := path.Match(seg, ""); err != nil {
 			return IncludePattern{}, fmt.Errorf("include pattern %q: %w", pattern, err)
@@ -75,7 +72,7 @@ func resolvableValue(value string) bool {
 
 // checkFile uses the canonical path even when the file name contains a literal glob character.
 func (e Exemption) checkFile(raw, canon string, tree bool) (exempt bool, includedBy string) {
-	if len(e.SkipRoots) == 0 || !resolvableValue(raw) {
+	if !resolvableValue(raw) {
 		return false, ""
 	}
 	return e.check(canon, tree)
@@ -94,8 +91,8 @@ func (e Exemption) checkRaw(fsys FS, value, searchDir string, tree bool) (exempt
 		return false, "", nil
 	}
 	fixed, glob := splitExemptionPath(value)
-	if !filepath.IsAbs(value) && !filepath.IsAbs(searchDir) {
-		return false, "", fmt.Errorf("relative value %q without an absolute search directory", value)
+	if !filepath.IsAbs(searchDir) {
+		searchDir = ""
 	}
 	if fixed == "" {
 		fixed = "."
