@@ -38,7 +38,7 @@ func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 			Reason: fmt.Sprintf("could not parse the shell command, so it cannot be verified safe: %v", perr),
 		}, true, nil
 	}
-	if d, hit := pb.check(r.Name(), bashPathCheck{ev: ev, self: r.SelfProtect, exemption: r.Exemption, absoluteOnly: pb.mayChangeDir}); hit {
+	if d, hit := pb.check(r.Name(), bashPathCheck{ev: ev, self: r.SelfProtect, exemption: r.Exemption, mayChangeDir: pb.mayChangeDir}); hit {
 		return d, true, nil
 	}
 	return Decision{}, false, nil
@@ -264,6 +264,8 @@ func (pb *parsedBash) check(ruleName string, paths bashPathCheck) (Decision, boo
 		case "":
 			// Command name hidden behind a shell expansion: block only when an argument is a
 			// secret path or corral's own config; a benign expanded command is unaffected.
+			paths := paths
+			paths.exemption = Exemption{}
 			if reason, _, hit := paths.firstSensitiveArg(sc.args(), true); hit {
 				return deny(fmt.Sprintf("a command whose name is hidden by a shell expansion targets %s and cannot be verified safe", reason))
 			}
@@ -378,7 +380,7 @@ func (p bashPathCheck) checkFind(sc simpleCommand) (string, bool) {
 // corral's own config: `ln -s ~/.ssh /tmp/bridge` builds a symlink bridge, `ln ~/.aws/credentials x`
 // hard-links secret content. Either endpoint being sensitive is enough.
 func (p bashPathCheck) checkLn(sc simpleCommand) (string, bool) {
-	p.absoluteOnly = true
+	p.exemption = Exemption{}
 	for _, a := range sc.args() {
 		if strings.HasPrefix(a.text, "-") {
 			continue
@@ -397,7 +399,7 @@ type bashPathCheck struct {
 	ev           *HookEvent
 	self         SelfProtect
 	exemption    Exemption
-	absoluteOnly bool
+	mayChangeDir bool
 	tree         bool
 }
 
@@ -435,7 +437,8 @@ func (p bashPathCheck) matchSensitive(word argWord, checkSelf bool) (reason stri
 }
 
 func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
-	if len(p.exemption.SkipRoots) == 0 || canon == "" || strings.HasPrefix(text, "-") || (!filepath.IsAbs(text) && p.absoluteOnly) {
+	if len(p.exemption.SkipRoots) == 0 || canon == "" || strings.HasPrefix(text, "-") || strings.HasPrefix(text, "@") ||
+		(p.mayChangeDir && !filepath.IsAbs(text)) {
 		return false, ""
 	}
 	// The shell uses a glob that matches no file as a literal path.
