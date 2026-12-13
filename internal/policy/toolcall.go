@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -225,6 +226,7 @@ type searchCandidate struct {
 	text, dir    string
 	source, base string // original inputs that a join or clean can obscure
 	tree         bool
+	multiFilter  bool
 }
 
 // decodeGlob returns the non-empty patterns a search tool could act on: the raw pattern, Grep's glob
@@ -249,11 +251,11 @@ func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 	}
 	cwd := c.ev.Cwd
 	var out []searchCandidate
-	for _, s := range []string{pattern, glob} {
+	for i, s := range []string{pattern, glob} {
 		if s == "" {
 			continue
 		}
-		candidate := searchCandidate{text: s, dir: cwd}
+		candidate := searchCandidate{text: s, dir: cwd, multiFilter: multiSearchFilter(i == 1, s, c.ev.ToolName)}
 		if path != "" && !filepath.IsAbs(s) {
 			candidate.base, candidate.dir = path, path
 			if !filepath.IsAbs(path) {
@@ -264,13 +266,17 @@ func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 	}
 	if path != "" {
 		out = append(out, searchCandidate{text: path, dir: cwd, tree: true})
-		for _, s := range []string{pattern, glob} {
+		for i, s := range []string{pattern, glob} {
 			if s != "" {
-				out = append(out, searchCandidate{text: filepath.Join(path, s), dir: cwd, source: s, base: path})
+				out = append(out, searchCandidate{text: filepath.Join(path, s), dir: cwd, source: s, base: path, multiFilter: multiSearchFilter(i == 1, s, c.ev.ToolName)})
 			}
 		}
 	}
 	return out, nil
+}
+
+func multiSearchFilter(isGlob bool, value, tool string) bool {
+	return isGlob && tool == "Grep" && strings.ContainsAny(value, " ,")
 }
 
 // canonical returns the canonical form of a raw event path, resolved in the event's filesystem and

@@ -61,8 +61,7 @@ func resolvableValue(value string) bool {
 	if i := strings.IndexAny(value, "*?["); i >= 0 {
 		glob := value[strings.LastIndexByte(value[:i], '/')+1:]
 		for seg := range strings.SplitSeq(glob, "/") {
-			// A shell matches a leading dot only with a literal dot, so * cannot give "..".
-			if strings.Contains(seg, "..") || (strings.HasPrefix(seg, ".") && globSegMatch(seg, "..")) {
+			if strings.Contains(seg, "..") || (len(seg) >= 2 && seg[0] == '.' && strings.ContainsRune("*?[", rune(seg[1]))) {
 				return false
 			}
 		}
@@ -91,6 +90,10 @@ func (e Exemption) checkRaw(fsys FS, value, searchDir string, tree bool) (exempt
 		return false, "", nil
 	}
 	fixed, glob := splitExemptionPath(value)
+	return e.checkTarget(fsys, fixed, searchDir, tree || glob != "")
+}
+
+func (e Exemption) checkTarget(fsys FS, fixed, searchDir string, tree bool) (bool, string, error) {
 	if !filepath.IsAbs(searchDir) {
 		searchDir = ""
 	}
@@ -101,7 +104,7 @@ func (e Exemption) checkRaw(fsys FS, value, searchDir string, tree bool) (exempt
 	if err != nil {
 		return false, "", err
 	}
-	exempt, includedBy = e.check(canon, tree || glob != "")
+	exempt, includedBy := e.check(canon, tree)
 	return exempt, includedBy, nil
 }
 
