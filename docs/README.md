@@ -15,6 +15,7 @@ provider, look up an interface, diagnose a failure, or understand a security dec
 | [Kubernetes credentials](how-to/kubernetes.md)     | Configure managed or pre-provisioned RBAC and verify the session identity.  |
 | [GitLab credentials](how-to/gitlab.md)             | Choose grants, configure the host credential, and verify the session token. |
 | [Set up session hooks](how-to/session-hooks.md)    | Configure host scripts, verify them, and recover from failures.             |
+| [Test keys and fixtures](how-to/crypto-dev.md)     | Exempt test key directories from the credential checks; diagnose a deny.    |
 | [Troubleshooting & FAQ](how-to/troubleshooting.md) | Blocked commands, provider failures, reading the audit log.                 |
 
 ## Reference
