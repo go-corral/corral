@@ -31,7 +31,7 @@ func CompileIncludePattern(fsys FS, pattern string) (IncludePattern, error) {
 		}
 	}
 	fixed, glob := splitExemptionPath(pattern)
-	canon, err := CanonicalizeIn(fsys, fixed, "")
+	canon, err := CanonicalizeRootIn(fsys, fixed, "")
 	if err != nil {
 		return IncludePattern{}, err
 	}
@@ -57,20 +57,38 @@ func splitExemptionPath(value string) (fixed, glob string) {
 	return literal.String(), ""
 }
 
-// CheckCanonical checks a path that the caller already canonicalized.
-func (e Exemption) CheckCanonical(canon string) (exempt bool, includedBy string) {
+func resolvableValue(value string) bool {
+	if value == "" || strings.HasPrefix(value, "~") || strings.ContainsAny(value, "{}\\\x00") {
+		return false
+	}
+	if i := strings.IndexAny(value, "*?["); i >= 0 {
+		glob := value[strings.LastIndexByte(value[:i], '/')+1:]
+		return !strings.Contains(glob, "..")
+	}
+	return true
+}
+
+// checkFile uses the canonical path even when the file name contains a literal glob character.
+func (e Exemption) checkFile(raw, canon string) (exempt bool, includedBy string) {
+	if len(e.SkipRoots) == 0 || !resolvableValue(raw) {
+		return false, ""
+	}
 	return e.check(canon, false)
 }
 
-// CheckRaw resolves a value against an absolute search directory. The Bash caller handles expansions.
-func (e Exemption) CheckRaw(fsys FS, value, searchDir string) (exempt bool, includedBy string, err error) {
-	if len(e.SkipRoots) == 0 || value == "" || strings.HasPrefix(value, "~") || strings.ContainsAny(value, "{}\\\x00") {
+func (e Exemption) includeSuffix(pattern string) string {
+	if pattern == "" {
+		return ""
+	}
+	return fmt.Sprintf(", re-included by the `%s.includePaths` pattern %q", e.Setting, pattern)
+}
+
+// checkRaw resolves a value against an absolute search directory. The Bash caller handles expansions.
+func (e Exemption) checkRaw(fsys FS, value, searchDir string) (exempt bool, includedBy string, err error) {
+	if len(e.SkipRoots) == 0 || !resolvableValue(value) {
 		return false, "", nil
 	}
 	fixed, glob := splitExemptionPath(value)
-	if strings.Contains(glob, "..") {
-		return false, "", nil
-	}
 	if !filepath.IsAbs(value) && !filepath.IsAbs(searchDir) {
 		return false, "", fmt.Errorf("relative value %q without an absolute search directory", value)
 	}

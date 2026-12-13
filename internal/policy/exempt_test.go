@@ -55,9 +55,9 @@ func TestExemptionCanonical(t *testing.T) {
 					wantPattern = tc.include
 				}
 			}
-			got, pattern := e.CheckCanonical(tc.target)
+			got, pattern := e.check(tc.target, false)
 			if got != tc.want || pattern != wantPattern {
-				t.Errorf("CheckCanonical(%q) = (%t, %q), want (%t, %q)", tc.target, got, pattern, tc.want, wantPattern)
+				t.Errorf("check(%q, false) = (%t, %q), want (%t, %q)", tc.target, got, pattern, tc.want, wantPattern)
 			}
 		})
 	}
@@ -106,9 +106,9 @@ func TestExemptionRaw(t *testing.T) {
 			if tc.reIncluded {
 				wantPattern = prod
 			}
-			got, pattern, err := e.CheckRaw(fsys, tc.value, tc.dir)
+			got, pattern, err := e.checkRaw(fsys, tc.value, tc.dir)
 			if got != tc.want || pattern != wantPattern || (err != nil) != tc.wantErr {
-				t.Errorf("CheckRaw(%q, %q) = (%t, %q, %v), want (%t, %q, error: %t)", tc.value, tc.dir, got, pattern, err, tc.want, wantPattern, tc.wantErr)
+				t.Errorf("checkRaw(%q, %q) = (%t, %q, %v), want (%t, %q, error: %t)", tc.value, tc.dir, got, pattern, err, tc.want, wantPattern, tc.wantErr)
 			}
 		})
 	}
@@ -121,11 +121,11 @@ func (deniedExemptionFS) EvalSymlinks(string) (string, error) { return "", fs.Er
 func TestExemptionResolutionError(t *testing.T) {
 	fsys := deniedExemptionFS{}
 	e := Exemption{SkipRoots: []string{"/repo"}}
-	if got, pattern, err := e.CheckRaw(fsys, "*.pem", "/repo"); got || pattern != "" || err == nil {
-		t.Errorf("CheckRaw with denied resolution = (%t, %q, %v)", got, pattern, err)
+	if got, pattern, err := e.checkRaw(fsys, "*.pem", "/repo"); got || pattern != "" || err == nil {
+		t.Errorf("checkRaw with denied resolution = (%t, %q, %v)", got, pattern, err)
 	}
-	if _, err := CompileIncludePattern(fsys, "/repo/*.pem"); err == nil {
-		t.Error("CompileIncludePattern accepted a directory it could not resolve")
+	if inc, err := CompileIncludePattern(fsys, "/repo/*.pem"); err != nil || inc.fixed != "/repo" {
+		t.Errorf("CompileIncludePattern with denied resolution = (%+v, %v), want the lexical directory", inc, err)
 	}
 }
 

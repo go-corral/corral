@@ -133,6 +133,12 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		return nil, err
 	}
 
+	pathExemption, err := buildExemption(fsys, "policy.pathPattern", cfg.Policy.PathPattern.SkipPaths, cfg.Policy.PathPattern.IncludePaths)
+	if err != nil {
+		return nil, err
+	}
+	pathExemption.Never = append(append([]string(nil), alwaysRoots...), roots...)
+
 	// Non-corral hook script paths from the active agent's settings.
 	hookPaths := canonicalHookPaths(files.hookPaths, fsys)
 
@@ -174,9 +180,9 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		&policy.BlockedPathRule{RuleName: "blocked-path", Roots: roots},
 		// Repo AI ignore globs: additive deny (no negation).
 		&policy.AIIgnoreRule{Root: aiRoot, Patterns: ai.Patterns},
-		&policy.BashRule{SelfProtect: sp},
+		&policy.BashRule{SelfProtect: sp, Exemption: pathExemption},
 		// Name-based gate before the costlier content scan.
-		&policy.PathPatternRule{SelfProtect: sp},
+		&policy.PathPatternRule{SelfProtect: sp, Exemption: pathExemption},
 		// Content secret scan: known formats always on; entropy heuristic on positive threshold.
 		&policy.SecretScanRule{
 			EntropyThreshold: cfg.Policy.SecretScan.EntropyThreshold,
@@ -184,6 +190,25 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		},
 	)
 	return eng, nil
+}
+
+func buildExemption(fsys policy.FS, setting string, skip, include []string) (policy.Exemption, error) {
+	e := policy.Exemption{Setting: setting}
+	for _, raw := range skip {
+		root, err := policy.CanonicalizeRootIn(fsys, raw, "")
+		if err != nil {
+			return policy.Exemption{}, fmt.Errorf("%s.skipPaths %q: %w", setting, raw, err)
+		}
+		e.SkipRoots = append(e.SkipRoots, root)
+	}
+	for _, raw := range include {
+		pattern, err := policy.CompileIncludePattern(fsys, raw)
+		if err != nil {
+			return policy.Exemption{}, fmt.Errorf("%s.includePaths %q: %w", setting, raw, err)
+		}
+		e.Includes = append(e.Includes, pattern)
+	}
+	return e, nil
 }
 
 // canonicalHookPaths canonicalizes in fsys and de-duplicates the extra host artifacts the active
