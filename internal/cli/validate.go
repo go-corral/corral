@@ -187,6 +187,25 @@ func writeValidate(w io.Writer, c report.Style, v validateInput) {
 		}
 		c.Row(w, row)
 	}
+	// An include pattern re-includes a path under a skip root only, so a check
+	// without a skip root prints no rows.
+	writeExemptions := func(label, setting, effect string, roots, includes []string) {
+		if len(roots) == 0 {
+			return
+		}
+		c.Row(w, report.Row{Label: label, Value: pathText(roots[0])})
+		for _, root := range roots[1:] {
+			c.Cont(w, pathText(root))
+		}
+		for _, pattern := range includes {
+			c.Cont(w, "except "+pathText(pattern))
+		}
+		c.Cont(w, c.Dim+setting+": "+effect+c.Reset)
+	}
+	writeExemptions("scan exempt", "policy.secretScan", "file content is not scanned",
+		cfg.Policy.SecretScan.SkipPaths, cfg.Policy.SecretScan.IncludePaths)
+	writeExemptions("path exempt", "policy.pathPattern", "file names are not checked",
+		cfg.Policy.PathPattern.SkipPaths, cfg.Policy.PathPattern.IncludePaths)
 	home := "host home (private home disabled)"
 	if v.privHome != "" {
 		home = pathText(v.privHome)
