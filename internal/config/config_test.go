@@ -866,6 +866,50 @@ func TestPolicyPathListValidation(t *testing.T) {
 	}
 }
 
+func TestPolicyPathEntryTypes(t *testing.T) {
+	for _, section := range []string{"secretScan", "pathPattern"} {
+		for _, key := range []string{"skipPaths", "includePaths"} {
+			for _, value := range []string{"2024", "~"} {
+				for _, profile := range []bool{false, true} {
+					name := section + "/" + key + "/" + value
+					if profile {
+						name += "/profile"
+					}
+					t.Run(name, func(t *testing.T) {
+						yml := "policy:\n  " + section + ":\n    " + key + ": [" + value + "]\n"
+						if profile {
+							yml = "profiles:\n  unused:\n    " + strings.ReplaceAll(strings.TrimSuffix(yml, "\n"), "\n", "\n    ") + "\n"
+						}
+						_, _, err := loadFrom(t, "", yml, "", "")
+						if err == nil {
+							t.Fatal("expected error")
+						}
+						for _, want := range []string{"global.yml", "policy." + section + "." + key, value, "quotes"} {
+							if !strings.Contains(err.Error(), want) {
+								t.Errorf("error %q lacks %q", err, want)
+							}
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+func TestPolicyPathErrorMessage(t *testing.T) {
+	for _, section := range []string{"secretScan", "pathPattern"} {
+		for _, key := range []string{"skipPaths", "includePaths"} {
+			for _, value := range []string{`""`, "~bob/keys"} {
+				yml := "policy:\n  " + section + ":\n    " + key + ": [" + value + "]\n"
+				_, _, err := loadFrom(t, "", yml, "", "")
+				if err == nil || !strings.Contains(err.Error(), "relative") || strings.Contains(err.Error(), "must be an absolute or ~-prefixed path") {
+					t.Errorf("%s.%s %s: %v", section, key, value, err)
+				}
+			}
+		}
+	}
+}
+
 func TestPolicyNegativeEntropyRejected(t *testing.T) {
 	if _, _, err := loadFrom(t, "/home/u", "policy:\n  secretScan:\n    entropyThreshold: -1\n", "", ""); err == nil {
 		t.Fatal("negative entropyThreshold must be rejected")
