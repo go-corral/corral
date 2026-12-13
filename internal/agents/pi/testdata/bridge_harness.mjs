@@ -38,7 +38,7 @@ writeFileSync(mjs, src);
 const bridge = await import(pathToFileURL(mjs).href);
 
 const handlers = {};
-bridge.default({ on: (ev, fn) => (handlers[ev] = fn) });
+bridge.default({ on: (ev, fn) => (handlers[ev] = (event, ctx = { cwd: process.cwd() }) => fn(event, ctx)) });
 
 let failures = 0;
 const check = (cond, msg) => {
@@ -128,6 +128,18 @@ for (const [path, want] of [
     const got = JSON.parse(r.reason).tool_input[key];
     check(got === want, `${toolName} ${path} -> ${want} (got ${got})`);
   }
+}
+
+for (const [toolName, input, key, want] of [
+  ["read", { path: "echo/f" }, "file_path", "/session/echo/f"],
+  ["bash", { command: "cat /echo" }, "command", "cat /echo"],
+]) {
+  r = await handlers.tool_call({ toolName, input }, { cwd: "/session" });
+  ev = JSON.parse(r.reason);
+  check(ev.cwd === "/session" && ev.tool_input[key] === want, `tool_call ${toolName} uses the session directory`);
+  r = await handlers.tool_result({ toolName, input, content: [] }, { cwd: "/session" });
+  ev = JSON.parse(r.content[0].text);
+  check(ev.cwd === "/session" && ev.tool_input[key] === want, `tool_result ${toolName} uses the session directory`);
 }
 
 r = await handlers.tool_call({ toolName: "edit", input: { path: "/echo/f", edits: [{ oldText: "a", newText: "b" }] } });
