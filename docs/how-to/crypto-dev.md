@@ -47,9 +47,9 @@ policy:
     includePaths: ["deploy/prod"]
 ```
 
-Quote `"."` and every entry that contains a glob character. An include pattern matches segment by segment: `**` matches zero or more whole segments, and any other segment matches one segment with `*`, `?`, and `[...]`. A pattern that matches a directory covers everything under it. `"*.pem"` matches key files next to the config file, and `"**/*.pem"` matches at any depth.
+Quote `"."` and every entry that contains a glob character. See the [config reference](../reference/config.md#policy) for pattern syntax.
 
-Include wins over skip, whatever the order of the entries. A pattern has no effect outside the skip roots. A `Glob` or `Grep` search that can reach a re-included directory is denied, and the deny names the pattern. Narrow the search path or change the pattern.
+Include wins over skip, whatever the order of the entries. A pattern has no effect outside the skip roots. The path check applies to a `Glob` or `Grep` search only when it names a credential-shaped path. Such a search is denied when it can reach a re-included directory. The deny names the pattern. A pattern without a fixed subdirectory, such as `"*.pem"` or `"**/*.pem"`, causes every key search in the tree to be denied. Use a fixed subdirectory such as `"deploy/prod"` instead.
 
 ## Reach a key directory outside the repository
 
