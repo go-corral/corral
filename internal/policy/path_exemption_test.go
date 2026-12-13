@@ -86,6 +86,9 @@ func TestBashPathExemptions(t *testing.T) {
 		include bool
 	}{
 		{"cat testdata/.env", false, false},
+		{"ln -s .env /srv/app/config-link", true, false},
+		{"ln -s /repo/.env /srv/app/config-link", false, false},
+		{"ln -s /repo/.env link.pem", true, false},
 		{"echo x > testdata/.env", false, false},
 		{"rm -r testdata/.ssh", false, false},
 		{"cat testdata/.ssh/config", false, false},
@@ -118,6 +121,55 @@ func TestBashPathExemptions(t *testing.T) {
 				t.Fatalf("Evaluate = (%+v, %t, %v), want deny %t", d, hit, err, tc.deny)
 			}
 			assertPathIncludeReason(t, d.Reason, pattern, tc.include)
+		})
+	}
+}
+
+func TestSearchFilterExemptions(t *testing.T) {
+	const pattern = "/repo/deploy/prod"
+	fsys := fakeFS{}
+	inc, err := CompileIncludePattern(fsys, pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := Exemption{Setting: "policy.pathPattern", SkipRoots: []string{"/repo"}, Includes: []IncludePattern{inc}}
+	joined := base
+	joinedInc, err := CompileIncludePattern(fsys, "/repo/testdata/.config/git/prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined.Includes = []IncludePattern{joinedInc}
+	blocked := Exemption{SkipRoots: []string{"/repo"}, Never: []string{"/repo/deploy/prod"}}
+	fixtures := Exemption{SkipRoots: []string{"/repo/testdata", "/my repo/test data"}}
+	for _, tc := range []struct {
+		name, tool, cwd string
+		input           map[string]any
+		exemption       Exemption
+		deny, included  bool
+	}{
+		{"bare glob above include", "Grep", "/repo", map[string]any{"glob": ".env"}, base, true, true},
+		{"bare pattern above include", "Glob", "/repo", map[string]any{"pattern": ".env"}, base, true, true},
+		{"joined filter above include", "Grep", "/repo", map[string]any{"glob": "credentials", "path": "testdata/.config/git"}, joined, true, true},
+		{"bare glob above block", "Grep", "/repo", map[string]any{"glob": ".env"}, blocked, true, false},
+		{"bare glob beside include", "Grep", "/repo", map[string]any{"glob": ".env", "path": "testdata"}, base, false, false},
+		{"comma separated", "Grep", "/repo", map[string]any{"glob": "testdata/*.pem,*.pem"}, fixtures, true, false},
+		{"space separated", "Grep", "/repo", map[string]any{"glob": "testdata/*.pem *.pem"}, fixtures, true, false},
+		{"joined multi-filter", "Grep", "/repo", map[string]any{"glob": "other, /../credentials", "path": "testdata/.config/git"}, fixtures, true, false},
+		{"spaces in cwd and path", "Grep", "/my repo", map[string]any{"glob": ".env", "path": "test data"}, fixtures, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := readEvent(t, tc.tool, tc.input, tc.cwd)
+			ev.fsys = fsys
+			rule := &PathPatternRule{Exemption: tc.exemption}
+			d, hit, err := rule.Evaluate(ev)
+			if err != nil || hit != tc.deny || (hit && d.Action != Deny) {
+				t.Fatalf("Evaluate = (%+v, %t, %v), want deny %t", d, hit, err, tc.deny)
+			}
+			var wantPattern string
+			if tc.included {
+				wantPattern = tc.exemption.Includes[0].pattern
+			}
+			assertPathIncludeReason(t, d.Reason, wantPattern, tc.included)
 		})
 	}
 }
@@ -199,7 +251,7 @@ func TestPathExemptionFixes(t *testing.T) {
 		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, a variable, or a glob.") {
 		t.Errorf("Bash fix = %q", fix)
 	}
-	for _, want := range []string{"`policy.pathPattern.skipPaths`", "`includePaths`", "`/etc`", "corral's own files"} {
+	for _, want := range []string{"`policy.pathPattern.skipPaths`", "`includePaths`", "If the directory is already there, use a literal path, or search a directory that has no blocked path below it.", "`/etc`", "corral's own files"} {
 		if fix := Fixes["path-pattern"]; !strings.Contains(fix, want) {
 			t.Errorf("path-pattern fix %q is missing %q", fix, want)
 		}

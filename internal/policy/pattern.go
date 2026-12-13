@@ -1,6 +1,10 @@
 package policy
 
-import "fmt"
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+)
 
 // PathPatternRule denies credential-shaped paths by name over canonicalized paths. Writes also
 // protect /etc and corral's config and runtime files from changes that could disable enforcement.
@@ -107,10 +111,44 @@ func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
 }
 
 func (r *PathPatternRule) searchExemption(ev *HookEvent, c searchCandidate) (bool, string, error) {
-	if (c.source != "" && !resolvableValue(c.source)) || (c.base != "" && !resolvableValue(c.base)) {
+	if len(r.Exemption.SkipRoots) == 0 || c.multiFilter || (c.base != "" && !resolvableValue(c.base)) {
 		return false, "", nil
 	}
-	return r.Exemption.checkRaw(ev.fs(), c.text, c.dir, c.tree)
+	if c.tree {
+		if !resolvableValue(c.text) {
+			return false, "", nil
+		}
+		return r.Exemption.checkTarget(ev.fs(), c.text, c.dir, true)
+	}
+	value := c.text
+	if c.source != "" {
+		value = c.source
+	}
+	fixed := searchFilterDir(value)
+	if fixed == "" {
+		return false, "", nil
+	}
+	if c.source != "" {
+		fixed = filepath.Join(c.base, fixed)
+	}
+	return r.Exemption.checkTarget(ev.fs(), fixed, c.dir, true)
+}
+
+func searchFilterDir(value string) string {
+	if !resolvableValue(value) || strings.Contains(filepath.Base(value), "..") {
+		return ""
+	}
+	fixed, glob := splitExemptionPath(value)
+	if glob == "" {
+		if trimmed := strings.TrimRight(value, "/"); trimmed != "" {
+			return filepath.Dir(trimmed)
+		}
+		return value
+	}
+	if fixed == "" {
+		return "."
+	}
+	return fixed
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {

@@ -89,6 +89,8 @@ func TestExemptionRaw(t *testing.T) {
 		{name: "parent after glob", value: "test/*/../key.pem", dir: repo},
 		{name: "dot star can match parent", value: "test/.*/key.pem", dir: repo},
 		{name: "dot question can match parent", value: "test/.?/key.pem", dir: repo},
+		{name: "dot before negated class", value: "test/.[!a]*/key.pem", dir: repo},
+		{name: "dot before POSIX class", value: "test/.[[:punct:]]/key.pem", dir: repo},
 		{name: "later segment can match parent", value: "test/**/.[.]/key.pem", dir: repo},
 		{name: "star cannot match parent", value: "test/*/key.pem", dir: repo, want: true},
 		{name: "env glob cannot match parent", value: "test/.env*", dir: repo, want: true},
