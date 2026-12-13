@@ -376,6 +376,90 @@ func TestValidateListOnlyExpandsBlockedPaths(t *testing.T) {
 	}
 }
 
+// corral validate lists the effective exemptions of every check that has a skip root.
+func TestValidateExemptionRows(t *testing.T) {
+	render := func(secretSkip, secretInclude, pathSkip, pathInclude []string) string {
+		v := validateInput{
+			version: "dev",
+			cfg:     &config.Config{},
+			sources: []config.Source{{Kind: "defaults"}},
+			home:    "/home/u",
+			wd:      "/home/u/p",
+		}
+		v.cfg.Policy.SecretScan.SkipPaths = secretSkip
+		v.cfg.Policy.SecretScan.IncludePaths = secretInclude
+		v.cfg.Policy.PathPattern.SkipPaths = pathSkip
+		v.cfg.Policy.PathPattern.IncludePaths = pathInclude
+		return renderValidate(report.NewStyle(false, false), v)
+	}
+	t.Run("both checks", func(t *testing.T) {
+		out := render([]string{"/home/u/p/testdata"}, []string{"/home/u/p/testdata/prod/*.pem"}, []string{"/home/u/p"}, nil)
+		for _, want := range []string{
+			"    scan exempt     ~/p/testdata\n",
+			"                    except ~/p/testdata/prod/*.pem\n",
+			"                    policy.secretScan: file content is not scanned\n",
+			"    path exempt     ~/p\n",
+			"                    policy.pathPattern: file names are not checked\n",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("report missing %q:\n%s", want, out)
+			}
+		}
+	})
+	t.Run("one check only", func(t *testing.T) {
+		out := render([]string{"/home/u/p/testdata"}, nil, nil, []string{"/home/u/p/deploy/prod"})
+		if !strings.Contains(out, "    scan exempt     ~/p/testdata\n") {
+			t.Errorf("report missing the scan row:\n%s", out)
+		}
+		if strings.Contains(out, "path exempt") || strings.Contains(out, "deploy/prod") {
+			t.Errorf("a check without a skip root must print no row, also with include patterns:\n%s", out)
+		}
+	})
+	t.Run("several skip roots", func(t *testing.T) {
+		out := render([]string{"/home/u/p/testdata", "/srv/keys"}, nil, []string{"/home/u/p", "/etc/ssl"}, nil)
+		for _, want := range []string{
+			"    scan exempt     ~/p/testdata\n",
+			"                    /srv/keys\n",
+			"    path exempt     ~/p\n",
+			"                    /etc/ssl\n",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("report missing %q:\n%s", want, out)
+			}
+		}
+	})
+	t.Run("no skip root", func(t *testing.T) {
+		out := render(nil, []string{"/home/u/p/testdata/prod/*.pem"}, nil, []string{"/home/u/p/deploy/prod"})
+		if strings.Contains(out, "scan exempt") || strings.Contains(out, "path exempt") {
+			t.Errorf("report must print no exemption row without a skip root:\n%s", out)
+		}
+	})
+}
+
+// An unapproved repository config exempts its own directory, and the report shows the
+// resolved entries before the user approves the file.
+func TestValidateShowsResolvedExemptions(t *testing.T) {
+	trustRepo(t, "policy:\n  pathPattern:\n    skipPaths: [\".\"]\n    includePaths: [\"deploy/prod\"]\n")
+	t.Setenv("NO_COLOR", "1")
+	out := captureStdout(t, func() {
+		if code := cmdValidate(nil, "test"); code != 0 {
+			t.Fatalf("validate exit=%d", code)
+		}
+	})
+	for _, want := range []string{
+		"    path exempt     ~/proj\n",
+		"                    except ~/proj/deploy/prod\n",
+		"                    policy.pathPattern: file names are not checked\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("report missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "scan exempt") {
+		t.Errorf("the content scan has no skip root, so it must print no row:\n%s", out)
+	}
+}
+
 // corral validate lists every effective providers.notes.agent line, not just a count.
 func TestValidateAgentNotesTwoLines(t *testing.T) {
 	trustRepo(t, "providers:\n  notes:\n    agent: [\"First note.\", \"Second note.\"]\n")
