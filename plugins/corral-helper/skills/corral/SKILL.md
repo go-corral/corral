@@ -156,6 +156,7 @@ Inside an active corral sandbox, policy blocks writes to corral's config files. 
 - **Session hooks:** [session-hooks.md](references/how-to/session-hooks.md) for setup and
   recovery; [hooks-contract.md](references/reference/hooks-contract.md) for execution and
   contribution details.
+- **Test keys and fixtures in the repository:** [crypto-dev.md](references/how-to/crypto-dev.md).
 - **Agent notes:** [config.md#providersnotes](references/reference/config.md#providersnotes)
   for a static line added to the agent's session-start note.
 - **Blocks, provider failures, and a launch warning that `$HOME/<path>` is a real entry in

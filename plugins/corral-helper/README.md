@@ -89,6 +89,7 @@ plugins/corral-helper/
         │   ├── kubernetes.md      → docs/how-to/kubernetes.md
         │   ├── gitlab.md          → docs/how-to/gitlab.md
         │   ├── session-hooks.md   → docs/how-to/session-hooks.md
+        │   ├── crypto-dev.md      → docs/how-to/crypto-dev.md
         │   └── troubleshooting.md → docs/how-to/troubleshooting.md
         ├── reference/
         │   ├── config.md          → docs/reference/config.md
