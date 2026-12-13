@@ -7,8 +7,8 @@ corral does not let a real `run` or `sync` proceed until the operator approves
 these files interactively.
 
 Approval is tied to the exact bytes of each file. The first real `run` or `sync`
-prompts, and any later content change prompts again. This includes changes that do
-not alter the parsed settings, such as comments.
+prompts. Any later content change prompts again, even if it alters only a comment and
+not the parsed settings.
 
 corral stores approval records under `$XDG_STATE_HOME/corral/trust`, or
 `~/.local/state/corral/trust` when `XDG_STATE_HOME` is unset. This is state rather
