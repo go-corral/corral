@@ -655,11 +655,15 @@ The four lists resolve the same way:
 - An entry is an absolute path, `~`, a path that starts with `~/`, or a relative path. A relative entry resolves against the directory of the config file that defines it, before the layers merge. This includes the entries of the `profiles` of that file. So `"."` in a repository's `.corral.yml` means the repository directory at any checkout location, and `testdata` means the directory next to the config file.
 - `~` and entries that start with `~/` expand to the home directory when corral loads config. Put `"~"` in quotes, because YAML reads an unquoted `~` as null. At launch that is the host home directory. With the home provider enabled, `$HOME` inside a session is the sandbox-private home, so a corral command there resolves `~` to the sandbox-private home.
 - A glob character in the directory that a relative or `~` entry resolves against, such as a directory named `app[1]`, matches only itself.
-- Config load fails on an empty entry, an entry that YAML does not read as a string, an invalid `~` prefix such as `~bob/keys`, or a malformed `includePaths` pattern. The error names the config key and the entry. Quote entries such as `"2024"` and `"~"` so YAML reads them as strings.
+- Config load fails on an empty entry, an entry that YAML does not read as a string, an invalid `~` prefix such as `~bob/keys`, or a malformed `includePaths` pattern. The error names the config key and the entry. Quote numeric entries such as `"2024"`.
 
 An `includePaths` pattern matches segment by segment: `**` matches zero or more whole segments, and any other segment matches one segment with `*`, `?`, and `[...]`. A relative pattern starts at the directory of the config file, so `"*.pem"` matches key files next to that file and `"**/*.pem"` matches at any depth under it. A pattern has no effect outside the skip roots.
 
 The canonical form of a literal path decides the exemption. A literal path through a symlink inside an exempt tree is not exempt when it resolves outside the tree. A glob is decided by its fixed directory. The hook does not list its matches, so a glob can reach outside the tree through a symlink. A credential-shaped glob search, recursive `rm`, `find -delete`, or search path is denied when a re-included or blocked path is below its directory.
+
+For `Glob` and `Grep`, the last segment of each `pattern` or `glob` counts as a glob segment. The directory before the first glob segment decides the exemption. The same rule applies to values joined with `path`. The `path` value itself stays a directory.
+
+A `Grep` `glob` with a space or comma is never exempt. A relative word of `ln` is never exempt. Use absolute paths for sensitive `ln` operands.
 
 An exemption does not change these rules or scans:
 
