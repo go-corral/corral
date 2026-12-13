@@ -89,6 +89,8 @@ world-writable `chmod`, sensitive reads and redirects, and writes to protected c
 files. File-tool rules check paths, sensitive file names, and written content. Decisions
 are appended to the rotated JSON [audit log](../reference/audit-log.md).
 
+A repository config can exempt its own directories from the credential path check and the content scan with [`policy.pathPattern`](../reference/config.md#policypathpattern) and [`policy.secretScan`](../reference/config.md#policysecretscan). An exemption removes only its own check. The always-blocked paths, `providers.block`, AI-ignore rules, the protection of corral's own files, the `/etc` write guard, the Bash construct rules, and the scans of tool output, prompts, and MCP arguments keep their verdict. See [Work with test keys and fixtures](../how-to/crypto-dev.md).
+
 MCP tools pass through the same policy path. corral scans their arguments for
 credentials and checks recognized path arguments against always-blocked locations. A
 credential in an MCP argument or an MCP request for `~/.ssh` is blocked. A remote path
