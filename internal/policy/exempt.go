@@ -60,9 +60,9 @@ func resolvableValue(value string) bool {
 	}
 	if i := strings.IndexAny(value, "*?["); i >= 0 {
 		glob := value[strings.LastIndexByte(value[:i], '/')+1:]
-		// A recursive ** segment traverses descendants without selecting a parent entry.
 		for seg := range strings.SplitSeq(glob, "/") {
-			if strings.Contains(seg, "..") || (seg != "**" && globSegMatch(seg, "..")) {
+			// A shell matches a leading dot only with a literal dot, so * cannot give "..".
+			if strings.Contains(seg, "..") || (strings.HasPrefix(seg, ".") && globSegMatch(seg, "..")) {
 				return false
 			}
 		}

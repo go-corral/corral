@@ -296,7 +296,8 @@ func auditProtectedPaths(base string, fsys policy.FS) map[string]string {
 	return out
 }
 
-// canonicalizeAll uses the lexical path on permission errors.
+// canonicalizeAll canonicalizes trusted roots in fsys. It keeps the lexical path of a root that
+// it has no permission to resolve, and fails closed on any other error.
 func canonicalizeAll(paths []string, fsys policy.FS) ([]string, error) {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {
