@@ -47,7 +47,7 @@ policy:
     includePaths: ["deploy/prod"]
 ```
 
-Quote `"."` and every entry that contains a glob character. See the [config reference](../reference/config.md#policy) for pattern syntax.
+Quote an entry that starts with `*` or `[`. See the [config reference](../reference/config.md#policy) for pattern syntax.
 
 The path check applies to a `Glob` or `Grep` search only when it names a credential-shaped path. Such a search is denied when it can reach a re-included directory. The deny names the pattern. A pattern without a fixed subdirectory, such as `"*.pem"` or `"**/*.pem"`, causes every key search in the tree to be denied. Use a fixed subdirectory such as `"deploy/prod"` instead.
 
