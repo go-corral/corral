@@ -683,10 +683,186 @@ func TestPolicySecretScanConfig(t *testing.T) {
 	}
 }
 
-func TestPolicySkipPathsRelativeRejected(t *testing.T) {
-	if _, _, err := loadFrom(t, "/home/u", "policy:\n  secretScan:\n    skipPaths: [rel/dir]\n", "", ""); err == nil ||
-		!strings.Contains(err.Error(), "absolute") {
-		t.Fatalf("relative skipPaths must be rejected, got %v", err)
+func TestPolicyPathListsLoadAndMerge(t *testing.T) {
+	cfg, _, err := loadFrom(t, "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Policy.SecretScan.SkipPaths) != 0 || len(cfg.Policy.SecretScan.IncludePaths) != 0 ||
+		len(cfg.Policy.PathPattern.SkipPaths) != 0 || len(cfg.Policy.PathPattern.IncludePaths) != 0 {
+		t.Errorf("default policy path lists must be empty, got secretScan=%+v pathPattern=%+v",
+			cfg.Policy.SecretScan, cfg.Policy.PathPattern)
+	}
+
+	global := "policy:\n" +
+		"  secretScan:\n" +
+		"    skipPaths: [/g/skip]\n" +
+		"    includePaths: [/g/inc]\n" +
+		"  pathPattern:\n" +
+		"    skipPaths: [/g/pskip]\n" +
+		"    includePaths: [/g/pinc]\n"
+	project := "policy:\n" +
+		"  secretScan:\n" +
+		"    skipPaths: [/g/skip, /p/skip]\n" +
+		"    includePaths: [/p/inc]\n" +
+		"  pathPattern:\n" +
+		"    skipPaths: [/g/pskip, /p/pskip]\n" +
+		"    includePaths: [/p/pinc]\n"
+	local := "policy:\n" +
+		"  secretScan:\n" +
+		"    skipPaths: [/p/skip, /l/skip]\n" +
+		"    includePaths: [/g/inc, /l/inc]\n" +
+		"  pathPattern:\n" +
+		"    skipPaths: [/p/pskip, /l/pskip]\n" +
+		"    includePaths: [/l/pinc]\n"
+	cfg, _, err = loadFrom(t, "/home/u", global, project, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(key string, got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Errorf("%s = %v, want %v", key, got, want)
+		}
+	}
+	check("policy.secretScan.skipPaths", cfg.Policy.SecretScan.SkipPaths, []string{"/g/skip", "/p/skip", "/l/skip"})
+	check("policy.secretScan.includePaths", cfg.Policy.SecretScan.IncludePaths, []string{"/g/inc", "/p/inc", "/l/inc"})
+	check("policy.pathPattern.skipPaths", cfg.Policy.PathPattern.SkipPaths, []string{"/g/pskip", "/p/pskip", "/l/pskip"})
+	check("policy.pathPattern.includePaths", cfg.Policy.PathPattern.IncludePaths, []string{"/g/pinc", "/p/pinc", "/l/pinc"})
+}
+
+func TestPolicyRelativeEntriesResolvePerFile(t *testing.T) {
+	dir := t.TempDir()
+	globalPath := filepath.Join(dir, "global.yml")
+	projDir := filepath.Join(dir, "app")
+	subDir := filepath.Join(projDir, "cmd")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	projFile := filepath.Join(projDir, ".corral.yml")
+
+	t.Run("dot and bare entry in the project file", func(t *testing.T) {
+		writeFile(t, globalPath, "")
+		writeFile(t, projFile, "policy:\n  secretScan:\n    skipPaths: [\".\", testdata]\n")
+		cfg, _, err := Load(LoadOptions{Home: dir, GlobalPath: globalPath, ProjectDir: projDir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{projDir, filepath.Join(projDir, "testdata")}
+		if !slices.Equal(cfg.Policy.SecretScan.SkipPaths, want) {
+			t.Errorf("skipPaths = %v, want %v", cfg.Policy.SecretScan.SkipPaths, want)
+		}
+	})
+
+	t.Run("start from a subdirectory", func(t *testing.T) {
+		writeFile(t, globalPath, "")
+		writeFile(t, projFile, "policy:\n  secretScan:\n    skipPaths: [testdata]\n")
+		cfg, _, err := Load(LoadOptions{Home: dir, GlobalPath: globalPath, ProjectDir: subDir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{filepath.Join(projDir, "testdata")}
+		if !slices.Equal(cfg.Policy.SecretScan.SkipPaths, want) {
+			t.Errorf("skipPaths = %v, want %v", cfg.Policy.SecretScan.SkipPaths, want)
+		}
+	})
+
+	t.Run("same entry in two files", func(t *testing.T) {
+		writeFile(t, globalPath, "policy:\n  secretScan:\n    skipPaths: [keys]\n")
+		writeFile(t, projFile, "policy:\n  secretScan:\n    skipPaths: [keys]\n")
+		cfg, _, err := Load(LoadOptions{Home: dir, GlobalPath: globalPath, ProjectDir: projDir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{filepath.Join(dir, "keys"), filepath.Join(projDir, "keys")}
+		if !slices.Equal(cfg.Policy.SecretScan.SkipPaths, want) {
+			t.Errorf("skipPaths = %v, want %v", cfg.Policy.SecretScan.SkipPaths, want)
+		}
+	})
+
+	t.Run("entry in a selected profile", func(t *testing.T) {
+		writeFile(t, globalPath, "profiles:\n  crypto:\n    policy:\n      pathPattern:\n        skipPaths: [keys]\n")
+		writeFile(t, projFile, "")
+		cfg, _, err := Load(LoadOptions{Home: dir, GlobalPath: globalPath, ProjectDir: projDir, Profiles: []string{"crypto"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{filepath.Join(dir, "keys")}
+		if !slices.Equal(cfg.Policy.PathPattern.SkipPaths, want) {
+			t.Errorf("skipPaths = %v, want %v", cfg.Policy.PathPattern.SkipPaths, want)
+		}
+	})
+}
+
+func TestPolicyIncludePathsEscapeGlobChars(t *testing.T) {
+	dir := t.TempDir()
+	checkout := filepath.Join(dir, "app[1]")
+	globalPath := filepath.Join(dir, "global.yml")
+	if err := os.MkdirAll(checkout, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, globalPath, "")
+	writeFile(t, filepath.Join(checkout, ".corral.yml"),
+		"policy:\n  pathPattern:\n    skipPaths: [keys]\n    includePaths: [prod/*.pem]\n")
+	cfg, _, err := Load(LoadOptions{Home: dir, GlobalPath: globalPath, ProjectDir: checkout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "app[1]", "keys"); cfg.Policy.PathPattern.SkipPaths[0] != want {
+		t.Errorf("skipPaths[0] = %q, want the literal %q", cfg.Policy.PathPattern.SkipPaths[0], want)
+	}
+	if want := dir + `/app\[1]/prod/*.pem`; cfg.Policy.PathPattern.IncludePaths[0] != want {
+		t.Errorf("includePaths[0] = %q, want %q", cfg.Policy.PathPattern.IncludePaths[0], want)
+	}
+}
+
+func TestPolicyIncludePathsTildeExpand(t *testing.T) {
+	dir := t.TempDir()
+	home := filepath.Join(dir, "app[1]")
+	global := "policy:\n  pathPattern:\n    includePaths: [~/vault/*.pem]\n"
+	cfg, _, err := loadFrom(t, home, global, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := dir + `/app\[1]/vault/*.pem`; cfg.Policy.PathPattern.IncludePaths[0] != want {
+		t.Errorf("includePaths[0] = %q, want %q", cfg.Policy.PathPattern.IncludePaths[0], want)
+	}
+}
+
+func TestPolicyPathListValidation(t *testing.T) {
+	cases := []struct {
+		name  string
+		yml   string
+		wants []string
+	}{
+		{
+			name:  "malformed pattern",
+			yml:   "policy:\n  pathPattern:\n    includePaths: [\"prod/[a\"]\n",
+			wants: []string{"policy.pathPattern.includePaths", "prod/[a"},
+		},
+		{
+			name:  "empty entry",
+			yml:   "policy:\n  secretScan:\n    skipPaths: [\"\"]\n",
+			wants: []string{"policy.secretScan.skipPaths", `""`},
+		},
+		{
+			name:  "home of another user",
+			yml:   "policy:\n  secretScan:\n    skipPaths: [~bob/keys]\n",
+			wants: []string{"policy.secretScan.skipPaths", "~bob/keys"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := loadFrom(t, "/home/u", c.yml, "", "")
+			if err == nil {
+				t.Fatalf("%s must be rejected", c.name)
+			}
+			for _, w := range c.wants {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q must name %q", err, w)
+				}
+			}
+		})
 	}
 }
 
