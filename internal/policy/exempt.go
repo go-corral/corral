@@ -63,17 +63,22 @@ func resolvableValue(value string) bool {
 	}
 	if i := strings.IndexAny(value, "*?["); i >= 0 {
 		glob := value[strings.LastIndexByte(value[:i], '/')+1:]
-		return !strings.Contains(glob, "..")
+		// A recursive ** segment traverses descendants without selecting a parent entry.
+		for seg := range strings.SplitSeq(glob, "/") {
+			if strings.Contains(seg, "..") || (seg != "**" && globSegMatch(seg, "..")) {
+				return false
+			}
+		}
 	}
 	return true
 }
 
 // checkFile uses the canonical path even when the file name contains a literal glob character.
-func (e Exemption) checkFile(raw, canon string) (exempt bool, includedBy string) {
+func (e Exemption) checkFile(raw, canon string, tree bool) (exempt bool, includedBy string) {
 	if len(e.SkipRoots) == 0 || !resolvableValue(raw) {
 		return false, ""
 	}
-	return e.check(canon, false)
+	return e.check(canon, tree)
 }
 
 func (e Exemption) includeSuffix(pattern string) string {
@@ -84,7 +89,7 @@ func (e Exemption) includeSuffix(pattern string) string {
 }
 
 // checkRaw resolves a value against an absolute search directory. The Bash caller handles expansions.
-func (e Exemption) checkRaw(fsys FS, value, searchDir string) (exempt bool, includedBy string, err error) {
+func (e Exemption) checkRaw(fsys FS, value, searchDir string, tree bool) (exempt bool, includedBy string, err error) {
 	if len(e.SkipRoots) == 0 || !resolvableValue(value) {
 		return false, "", nil
 	}
@@ -99,16 +104,16 @@ func (e Exemption) checkRaw(fsys FS, value, searchDir string) (exempt bool, incl
 	if err != nil {
 		return false, "", err
 	}
-	exempt, includedBy = e.check(canon, glob != "")
+	exempt, includedBy = e.check(canon, tree || glob != "")
 	return exempt, includedBy, nil
 }
 
-func (e Exemption) check(canon string, glob bool) (bool, string) {
+func (e Exemption) check(canon string, tree bool) (bool, string) {
 	if !filepath.IsAbs(canon) || filepath.Clean(canon) != canon {
 		return false, ""
 	}
 	for _, root := range e.Never {
-		if Within(canon, root) || (glob && Within(root, canon)) {
+		if Within(canon, root) || (tree && Within(root, canon)) {
 			return false, ""
 		}
 	}
@@ -117,7 +122,7 @@ func (e Exemption) check(canon string, glob bool) (bool, string) {
 			continue
 		}
 		for _, inc := range e.Includes {
-			if inc.matches(canon, glob) {
+			if inc.matches(canon, tree) {
 				return false, inc.pattern
 			}
 		}
@@ -126,8 +131,8 @@ func (e Exemption) check(canon string, glob bool) (bool, string) {
 	return false, ""
 }
 
-func (inc IncludePattern) matches(canon string, glob bool) bool {
-	if glob {
+func (inc IncludePattern) matches(canon string, tree bool) bool {
+	if tree {
 		return Within(canon, inc.fixed) || Within(inc.fixed, canon)
 	}
 	if canon == inc.fixed {

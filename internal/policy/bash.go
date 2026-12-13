@@ -346,6 +346,7 @@ func (p bashPathCheck) checkRM(sc simpleCommand) (string, bool) {
 	if !recursive {
 		return "", false
 	}
+	p.tree = true
 	for _, a := range targets {
 		clean := strings.TrimRight(a.text, "/")
 		switch clean {
@@ -370,6 +371,7 @@ func (p bashPathCheck) checkFind(sc simpleCommand) (string, bool) {
 	if !deletes {
 		return "", false
 	}
+	p.tree = true
 	searchRoot := true
 	for _, a := range sc.args() {
 		if strings.HasPrefix(a.text, "-") {
@@ -405,6 +407,7 @@ type bashPathCheck struct {
 	self      SelfProtect
 	exemption Exemption
 	file      *syntax.File
+	tree      bool
 }
 
 // matchSensitive checks the raw word and, for a literal word, its canonical form. The raw word always
@@ -447,11 +450,11 @@ func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
 		return false, ""
 	}
 	// The shell uses a glob that matches no file as a literal path.
-	exempt, pattern := p.exemption.checkFile(text, canon)
+	exempt, pattern := p.exemption.checkFile(text, canon, p.tree)
 	if !exempt || !strings.ContainsAny(text, "*?[") {
 		return exempt, pattern
 	}
-	exempt, pattern, err := p.exemption.checkRaw(p.ev.fs(), text, p.ev.Cwd)
+	exempt, pattern, err := p.exemption.checkRaw(p.ev.fs(), text, p.ev.Cwd, p.tree)
 	return err == nil && exempt, pattern
 }
 

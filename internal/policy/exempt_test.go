@@ -87,6 +87,10 @@ func TestExemptionRaw(t *testing.T) {
 		{name: "backslash", value: `test/key\.pem`, dir: repo},
 		{name: "parent in first glob segment", value: "[..]/*.pem", dir: repo},
 		{name: "parent after glob", value: "test/*/../key.pem", dir: repo},
+		{name: "dot star can match parent", value: "test/.*/key.pem", dir: repo},
+		{name: "dot question can match parent", value: "test/.?/key.pem", dir: repo},
+		{name: "later segment can match parent", value: "test/**/[.][.]/key.pem", dir: repo},
+		{name: "env glob cannot match parent", value: "test/.env*", dir: repo, want: true},
 		{name: "parent before glob", value: "other/../*.pem", dir: repo + "/test", want: true},
 		{name: "literal re-included", value: "deploy/prod/key.pem", dir: repo, reIncluded: true},
 		{name: "above include", value: "**/*.pem", dir: repo + "/deploy", reIncluded: true},
@@ -106,7 +110,7 @@ func TestExemptionRaw(t *testing.T) {
 			if tc.reIncluded {
 				wantPattern = prod
 			}
-			got, pattern, err := e.checkRaw(fsys, tc.value, tc.dir)
+			got, pattern, err := e.checkRaw(fsys, tc.value, tc.dir, false)
 			if got != tc.want || pattern != wantPattern || (err != nil) != tc.wantErr {
 				t.Errorf("checkRaw(%q, %q) = (%t, %q, %v), want (%t, %q, error: %t)", tc.value, tc.dir, got, pattern, err, tc.want, wantPattern, tc.wantErr)
 			}
@@ -121,7 +125,7 @@ func (deniedExemptionFS) EvalSymlinks(string) (string, error) { return "", fs.Er
 func TestExemptionResolutionError(t *testing.T) {
 	fsys := deniedExemptionFS{}
 	e := Exemption{SkipRoots: []string{"/repo"}}
-	if got, pattern, err := e.checkRaw(fsys, "*.pem", "/repo"); got || pattern != "" || err == nil {
+	if got, pattern, err := e.checkRaw(fsys, "*.pem", "/repo", false); got || pattern != "" || err == nil {
 		t.Errorf("checkRaw with denied resolution = (%t, %q, %v)", got, pattern, err)
 	}
 	if inc, err := CompileIncludePattern(fsys, "/repo/*.pem"); err != nil || inc.fixed != "/repo" {
