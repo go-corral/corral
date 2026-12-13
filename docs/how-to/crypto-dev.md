@@ -31,7 +31,7 @@ policy:
 
 A relative entry resolves against the directory of the config file that defines it, before the layers merge. `testdata` means that directory next to `.corral.yml`, at any checkout location.
 
-Repository config needs your approval before the first `corral run` uses it. Run `corral validate` to review the resolved exemptions before you approve the file.
+Repository config needs your approval before the first `corral run` uses it. Run `corral validate` to review the resolved exemptions before you approve the file. A Claude Code session without `corral run` applies them without approval.
 
 ## Exempt the whole repository
 
