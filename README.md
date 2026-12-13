@@ -43,8 +43,8 @@ need narrower access. corral's **providers** handle those cases:
 - **Kubernetes** creates a per-session ServiceAccount token for configured or
   administrator-provisioned RBAC. The host identity used to request it stays outside the
   sandbox.
-- **GitLab** creates a scoped, short-lived token from the host credential and revokes it
-  on normal exit. The host token does not enter the sandbox.
+- **GitLab** creates a scoped, short-lived token from the host credential, which stays
+  outside the sandbox. corral revokes the short-lived token on normal exit.
 - **SSH** forwards the agent socket and selected read-only SSH configuration. Private
   keys stay masked.
 - **Home** supplies a persistent, sandbox-private `$HOME` for caches and other agent

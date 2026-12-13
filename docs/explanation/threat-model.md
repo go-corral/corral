@@ -101,8 +101,9 @@ MCP responses and Bash or Grep output are scanned before they enter model contex
 recognizable secret is found, the entire response is replaced with a marker rather than
 partially redacted.
 
-A configured MCP server remains an explicit operator grant. Policy checks its calls as
-described above, but does not decide whether the server's normal actions are appropriate.
+A configured MCP server remains an explicit operator grant. Policy checks the
+arguments and responses of its calls, but does not decide whether the server's normal
+actions are appropriate.
 The agent cannot hand-edit a project `.mcp.json` registry to persist a new server. The
 deliberate `claude mcp add` command remains available.
 
