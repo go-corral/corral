@@ -441,6 +441,10 @@ func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
 		(p.mayChangeDir && !filepath.IsAbs(text)) {
 		return false, ""
 	}
+	// The kernel resolves link/.. from the target of link, but canon drops both segments.
+	if strings.Contains(strings.TrimLeft(text, "./")+"/", "/../") {
+		return false, ""
+	}
 	// The shell uses a glob that matches no file as a literal path.
 	exempt, pattern := p.exemption.checkFile(text, canon, p.tree)
 	if !exempt || !strings.ContainsAny(text, "*?[") {
