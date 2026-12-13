@@ -77,4 +77,15 @@ An exemption removes only the check of its own section. These keep their verdict
 - **Always-blocked paths.** `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.config/gcloud`, and `~/.azure` stay masked, and a `providers.block` entry stays blocked. A skip root never exempts them from the path check.
 - **Withheld Bash and Grep output.** `cat testdata/server.pem` runs in an exempt tree, but the output scan replaces the result under `response-secret`. `Grep` output gets the same treatment. The `Read` tool is the way to show a key file to the agent.
 - **MCP arguments.** The content scan scans MCP arguments, and no exemption applies. Use a placeholder or an environment variable reference instead of a value.
-- **Words corral cannot resolve.** The path check keeps its deny for a Bash word that starts with `~`, contains a variable, a brace, or a backslash, or has `..` in or after its first glob segment. A file-tool path that starts with `~` is denied the same way. A relative word in a command that contains `cd`, `pushd`, or `popd` also stays denied. Write an absolute path after a directory change. A word that starts with `-` stays denied, and so does a `find` operand after its first `-` word, such as `-name '*.pem'`. A relative `ln` operand stays denied. Use an absolute path for each sensitive `ln` operand. A `Grep` `glob` with a space or comma is never exempt. Use one filter per `Grep` call.
+- **Words corral cannot resolve.** The path check keeps its deny for the values in the next section.
+
+## Values that are never exempt
+
+The path check exempts a value only when corral can resolve its path. These values keep their deny:
+
+- A path that starts with `~`, or a path word that contains a variable, a brace, or a backslash. Write the absolute path.
+- A path that has `..` in or after its first glob segment.
+- A relative word in a command that contains `cd`, `pushd`, or `popd`. Write an absolute path after a directory change.
+- A word that starts with `-` or `@`, and a `find` operand after its first `-` word, such as `-name '*.pem'`.
+- Each word of `ln`, and each word of a command whose name is a variable, such as `$SUDO rm`.
+- A `Grep` `glob` that contains whitespace or a comma, or that starts with `!`. Use one filter per `Grep` call.
