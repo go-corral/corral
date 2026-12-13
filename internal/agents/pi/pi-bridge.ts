@@ -49,23 +49,23 @@ const TOOL_MAP = {
 };
 
 // resolvePath resolves a tool path like pi's resolveToCwd, so the policy checks the path that pi opens.
-function resolvePath(p) {
+function resolvePath(cwd, p) {
   let s = p.replace(/[\u{A0}\u{2000}-\u{200A}\u{202F}\u{205F}\u{3000}]/gu, " ");
   if (s.startsWith("@")) s = s.slice(1);
   if (s === "~" || s.startsWith("~/")) s = nodePath.join(os.homedir(), s.slice(2));
   else if (s.startsWith("file://")) s = fileURLToPath(s);
-  return nodePath.resolve(s);
+  return nodePath.resolve(cwd, s);
 }
 
 // toClaude maps a pi tool name + input object to the Claude-shaped {tool_name, tool_input}
 // corral's rules expect. An unknown tool passes through with its name and input untouched.
-function toClaude(piName, input) {
+function toClaude(piName, input, cwd) {
   const src = input && typeof input === "object" ? input : {};
   const m = TOOL_MAP[piName];
   if (!m) return { tool_name: String(piName), tool_input: src };
   const keys = m.keys || {};
   const out = {};
-  for (const k of Object.keys(src)) out[keys[k] || k] = k === "path" && typeof src[k] === "string" ? resolvePath(src[k]) : src[k];
+  for (const k of Object.keys(src)) out[keys[k] || k] = k === "path" && typeof src[k] === "string" ? resolvePath(cwd, src[k]) : src[k];
   if (m.edits && Array.isArray(out.edits)) {
     out.edits = out.edits.map((e) => ({
       old_string: e && e.oldText != null ? e.oldText : (e && e.old_string) || "",
@@ -220,12 +220,12 @@ export default (pi) => {
   // tool_call: a true pre-exec veto. The exit2 presentation reports allow as exit 0 and a
   // block as a non-zero exit with the reason on stderr; any non-zero (a real deny OR a
   // corral error) blocks. A sidecar failure throws — valid here, pi turns it into a block.
-  pi.on("tool_call", async (event) => {
-    const mapped = toClaude(event.toolName, event.input);
+  pi.on("tool_call", async (event, ctx) => {
+    const mapped = toClaude(event.toolName, event.input, ctx.cwd);
     const res = await callSidecar("pre-tool-use", "exit2", {
       hook_event_name: "PreToolUse",
       session_id: SESSION_ID,
-      cwd: process.cwd(),
+      cwd: ctx.cwd,
       tool_name: mapped.tool_name,
       tool_input: mapped.tool_input,
     });
@@ -237,13 +237,13 @@ export default (pi) => {
   // tool_result: ingress withhold-replace. post-tool-use exits 0 and prints an
   // updatedToolOutput object only when it withheld the result; empty stdout means clean. A
   // throw here is SWALLOWED by pi (fail-OPEN), so every anomaly RETURNS a withhold instead.
-  pi.on("tool_result", async (event) => {
+  pi.on("tool_result", async (event, ctx) => {
     try {
-      const mapped = toClaude(event.toolName, event.input);
+      const mapped = toClaude(event.toolName, event.input, ctx.cwd);
       const res = await callSidecar("post-tool-use", "", {
         hook_event_name: "PostToolUse",
         session_id: SESSION_ID,
-        cwd: process.cwd(),
+        cwd: ctx.cwd,
         tool_name: mapped.tool_name,
         tool_input: mapped.tool_input,
         tool_response: Array.isArray(event.content) ? event.content : [],
