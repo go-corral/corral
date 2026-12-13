@@ -1,0 +1,80 @@
+# Work with test keys and fixtures
+
+A repository that develops against keys holds test key pairs, certificates, `.env` fixtures, and keys that its tests generate. Two corral hook rules stop the agent in such a repository: the content scan (`secret-scan`) reads file bytes and the values file tools write, and the path check (`path-pattern`) looks at path names such as `*.pem`, `.env`, or a `.ssh` component. The repository config can exempt its own directories from each check. No other protection becomes weaker.
+
+## Which check blocked a call
+
+A deny starts with `blocked by corral policy [hook:<rule>]`. The rule names what stopped the call:
+
+- `secret-scan`: the content scan matched the file content or the written value.
+- `path-pattern`: the path check matched a sensitive path name in a file tool, `Glob`, or `Grep` call, or a protected path such as corral's config.
+- `bash`: a path word in a shell command, such as a `cat` operand or a redirect target, matches a sensitive name. The path-check exemption covers these words.
+- `always-blocked`, `blocked-path`, `ai-ignore`: another layer stopped the call. No exemption applies.
+
+The `Fix:` part of the deny names the setting for that check. A result that starts with `output withheld by corral policy [hook:<rule>]` means the call ran and corral replaced its output. See [Where no setting helps](#where-no-setting-helps).
+
+## A hook deny does not stop a build or test run
+
+corral checks the agent's tool calls, not the processes they start. A test suite that generates and reads its own keys runs without a check. So a build or test run reaches the repository's keys even when a direct `Read` of one is denied.
+
+## Exempt a testdata directory
+
+This minimal `.corral.yml` exempts one directory from both checks:
+
+```yaml
+policy:
+  secretScan:
+    skipPaths: [testdata]
+  pathPattern:
+    skipPaths: [testdata]
+```
+
+A relative entry resolves against the directory of the config file that defines it, before the layers merge. `testdata` means that directory next to `.corral.yml`, at any checkout location.
+
+Repository config needs your approval before the first `corral run` uses it. Run `corral validate` to review the resolved exemptions before you approve the file.
+
+## Exempt the whole repository
+
+Exempt the repository root, and re-include the directories that hold production material:
+
+```yaml
+policy:
+  secretScan:
+    skipPaths: ["."]
+    includePaths: ["deploy/prod"]
+  pathPattern:
+    skipPaths: ["."]
+    includePaths: ["deploy/prod"]
+```
+
+Quote `"."` and every entry that contains a glob character. An include pattern matches segment by segment: `**` matches zero or more whole segments, and any other segment matches one segment with `*`, `?`, and `[...]`. A pattern that matches a directory covers everything under it. `"*.pem"` matches key files next to the config file, and `"**/*.pem"` matches at any depth.
+
+Include wins over skip, whatever the order of the entries. A pattern has no effect outside the skip roots. A `Glob` or `Grep` search that can reach a re-included directory is denied, and the deny names the pattern. Narrow the search path or change the pattern.
+
+## Reach a key directory outside the repository
+
+A path grant adds filesystem access, but it does not exempt the directory from the checks. Grant the directory, and exempt it as well when it holds test material:
+
+```yaml
+providers:
+  paths:
+    ro: [~/vault/testdata]
+policy:
+  secretScan:
+    skipPaths: [~/vault/testdata]
+  pathPattern:
+    skipPaths: [~/vault/testdata]
+```
+
+Use `rw` instead of `ro` only when the session must modify the directory. A `~` entry expands to the home directory when corral loads config.
+
+The `~/.ssh` directory is always blocked, and a grant cannot open it. The SSH provider forwards the host agent and mounts read-only `config` and `known_hosts`. Private keys stay masked, and the host agent performs signing. See [Set up providers](providers.md#ssh).
+
+## Where no setting helps
+
+An exemption removes only the check of its own section. These keep their verdict:
+
+- **Always-blocked paths.** `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.config/gcloud`, and `~/.azure` stay masked, and a `providers.block` entry stays blocked. A skip root never exempts them from the path check.
+- **Withheld Bash and Grep output.** `cat testdata/server.pem` runs in an exempt tree, but the output scan replaces the result under `response-secret`. `Grep` output gets the same treatment. The `Read` tool is the way to show a key file to the agent.
+- **MCP arguments.** The content scan scans MCP arguments, and no exemption applies. Use a placeholder or an environment variable reference instead of a value.
+- **Words corral cannot resolve.** The path check keeps its deny for a Bash word that starts with `~`, contains a variable, a brace, or a backslash, or has `..` in or after its first glob segment. A file-tool path that starts with `~` is denied the same way. A relative word in a command that contains `cd`, `pushd`, or `popd` also stays denied. Write an absolute path after a directory change. A word that starts with `-` stays denied, and so does a `find` operand after its first `-` word, such as `-name '*.pem'`.
