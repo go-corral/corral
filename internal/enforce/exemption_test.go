@@ -100,3 +100,40 @@ policy:
 		t.Errorf("Bash output was not withheld: code %d, stdout %q, stderr %q", code, out.String(), stderr.String())
 	}
 }
+
+func TestNewEngineExemptionsAreIndependent(t *testing.T) {
+	repo, home := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, "testdata"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "testdata", "server.pem"), []byte("-----BEGIN "+"PRIVATE KEY-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, sections, rule string
+	}{
+		{"no exemption", "{}", "path-pattern"},
+		{"path check only", "{pathPattern: {skipPaths: [testdata]}}", "secret-scan"},
+		{"content scan only", "{secretScan: {skipPaths: [testdata]}}", "path-pattern"},
+		{"both", "{pathPattern: {skipPaths: [testdata]}, secretScan: {skipPaths: [testdata]}}", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(filepath.Join(repo, ".corral.yml"), []byte("policy: "+tc.sections+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, _, err := config.Load(config.LoadOptions{Home: home, GlobalPath: filepath.Join(home, "none.yml"), ProjectDir: repo})
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := Inputs{Config: cfg, Home: home, Env: map[string]string{"HOME": home}, WorkDir: repo, AuditPath: filepath.Join(home, "audit.jsonl")}
+			eng, err := newEngine(in, readPolicyFiles(in), policy.OSFS{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := eng.Evaluate(&policy.HookEvent{ToolName: "Read", ToolInput: []byte(`{"file_path":"testdata/server.pem"}`), Cwd: repo})
+			if err != nil || (d.Action == policy.Deny) != (tc.rule != "") || d.Rule != tc.rule {
+				t.Fatalf("Evaluate = (%+v, %v), want rule %q", d, err, tc.rule)
+			}
+		})
+	}
+}
