@@ -122,6 +122,53 @@ func TestBashPathExemptions(t *testing.T) {
 	}
 }
 
+func TestRecursivePathExemptions(t *testing.T) {
+	const pattern = "/repo/testdata/.ssh/prod"
+	fsys := fakeFS{}
+	inc, err := CompileIncludePattern(fsys, pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := Exemption{Setting: "policy.pathPattern", SkipRoots: []string{"/repo"}}
+	included := base
+	included.Includes = []IncludePattern{inc}
+	blocked := base
+	blocked.Never = []string{pattern}
+
+	for _, tc := range []struct {
+		name, tool string
+		input      map[string]any
+		exemption  Exemption
+		deny       bool
+		included   bool
+	}{
+		{"rm above include", "Bash", map[string]any{"command": "rm -rf testdata/.ssh"}, included, true, true},
+		{"find above include", "Bash", map[string]any{"command": "find testdata/.ssh -delete"}, included, true, true},
+		{"grep above include", "Grep", map[string]any{"pattern": "password", "path": "testdata/.ssh"}, included, true, true},
+		{"glob above include", "Glob", map[string]any{"pattern": "*.txt", "path": "testdata/.ssh"}, included, true, true},
+		{"cat beside include", "Bash", map[string]any{"command": "cat testdata/.ssh/config"}, included, false, false},
+		{"rm exempt tree", "Bash", map[string]any{"command": "rm -rf testdata/.ssh"}, base, false, false},
+		{"find exempt tree", "Bash", map[string]any{"command": "find testdata/.ssh -delete"}, base, false, false},
+		{"grep exempt tree", "Grep", map[string]any{"pattern": "password", "path": "testdata/.ssh"}, base, false, false},
+		{"rm above block", "Bash", map[string]any{"command": "rm -rf testdata/.ssh"}, blocked, true, false},
+		{"find above block", "Bash", map[string]any{"command": "find testdata/.ssh -delete"}, blocked, true, false},
+		{"grep above block", "Grep", map[string]any{"pattern": "password", "path": "testdata/.ssh"}, blocked, true, false},
+		{"glob above block", "Glob", map[string]any{"pattern": "*.txt", "path": "testdata/.ssh"}, blocked, true, false},
+		{"cat beside block", "Bash", map[string]any{"command": "cat testdata/.ssh/config"}, blocked, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := readEvent(t, tc.tool, tc.input, "/repo")
+			ev.fsys = fsys
+			eng := NewEngine(&BashRule{Exemption: tc.exemption}, &PathPatternRule{Exemption: tc.exemption})
+			d, err := eng.Evaluate(ev)
+			if err != nil || (d.Action == Deny) != tc.deny {
+				t.Fatalf("Evaluate = (%+v, %v), want deny %t", d, err, tc.deny)
+			}
+			assertPathIncludeReason(t, d.Reason, pattern, tc.included)
+		})
+	}
+}
+
 func TestPathExemptionCanonicalizationErrors(t *testing.T) {
 	e := Exemption{SkipRoots: []string{"/repo"}}
 	for _, tc := range []struct {
@@ -148,7 +195,8 @@ func TestPathExemptionCanonicalizationErrors(t *testing.T) {
 }
 
 func TestPathExemptionFixes(t *testing.T) {
-	if fix := Fixes["bash"]; !strings.HasPrefix(fix, "None, by design.") || !strings.Contains(fix, "`policy.pathPattern.skipPaths`") {
+	if fix := Fixes["bash"]; !strings.HasPrefix(fix, "None, by design.") || !strings.Contains(fix, "`policy.pathPattern.skipPaths`") ||
+		!strings.Contains(fix, "If the directory is already there, name the file by an absolute path without `~`, a variable, or a glob.") {
 		t.Errorf("Bash fix = %q", fix)
 	}
 	for _, want := range []string{"`policy.pathPattern.skipPaths`", "`includePaths`", "`/etc`", "corral's own files"} {

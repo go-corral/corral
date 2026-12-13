@@ -63,7 +63,7 @@ func (r *PathPatternRule) evalPaths(ev *HookEvent) (Decision, bool, error) {
 			return Decision{}, false, err
 		}
 		if reason, hit := classifySensitive(canon); hit {
-			if exempt, pattern := r.Exemption.checkFile(raw, canon); !exempt {
+			if exempt, pattern := r.Exemption.checkFile(raw, canon, false); !exempt {
 				return r.deny(fmt.Sprintf("%s is %s%s (resolved %q)", canon, reason, r.Exemption.includeSuffix(pattern), raw)), true, nil
 			}
 		}
@@ -126,7 +126,7 @@ func (r *PathPatternRule) searchExemption(ev *HookEvent, c searchCandidate) (boo
 			}
 		}
 	}
-	return r.Exemption.checkRaw(ev.fs(), c.text, dir)
+	return r.Exemption.checkRaw(ev.fs(), c.text, dir, c.tree)
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {
