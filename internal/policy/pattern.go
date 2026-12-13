@@ -1,10 +1,6 @@
 package policy
 
-import (
-	"fmt"
-	"path/filepath"
-	"strings"
-)
+import "fmt"
 
 // PathPatternRule denies credential-shaped paths by name over canonicalized paths. Writes also
 // protect /etc and corral's config and runtime files from changes that could disable enforcement.
@@ -92,13 +88,14 @@ func (r *PathPatternRule) writeGuards(canon string) (Decision, bool) {
 }
 
 func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
-	candidates, err := ev.resolved().glob()
+	call := ev.resolved()
+	candidates, err := call.glob()
 	if err != nil {
 		return Decision{}, false, err
 	}
 	for _, c := range candidates {
 		if reason, hit := classifySensitive(c.text); hit {
-			exempt, pattern, err := r.searchExemption(ev, c)
+			exempt, pattern, err := r.searchExemption(call, c)
 			if err != nil {
 				return Decision{}, false, err
 			}
@@ -110,45 +107,19 @@ func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
 	return Decision{}, false, nil
 }
 
-func (r *PathPatternRule) searchExemption(ev *HookEvent, c searchCandidate) (bool, string, error) {
-	if len(r.Exemption.SkipRoots) == 0 || c.multiFilter || (c.base != "" && !resolvableValue(c.base)) {
+func (r *PathPatternRule) searchExemption(call *toolCall, c searchCandidate) (bool, string, error) {
+	if len(r.Exemption.SkipRoots) == 0 {
 		return false, "", nil
 	}
-	if c.tree {
-		if !resolvableValue(c.text) {
-			return false, "", nil
-		}
-		return r.Exemption.checkTarget(ev.fs(), c.text, c.dir, true)
+	if c.err != nil || c.target == "" {
+		return false, "", c.err
 	}
-	value := c.text
-	if c.source != "" {
-		value = c.source
+	canon, err := call.canonical(c.target)
+	if err != nil {
+		return false, "", err
 	}
-	fixed := searchFilterDir(value)
-	if fixed == "" {
-		return false, "", nil
-	}
-	if c.source != "" {
-		fixed = filepath.Join(c.base, fixed)
-	}
-	return r.Exemption.checkTarget(ev.fs(), fixed, c.dir, true)
-}
-
-func searchFilterDir(value string) string {
-	if !resolvableValue(value) || strings.Contains(filepath.Base(value), "..") {
-		return ""
-	}
-	fixed, glob := splitExemptionPath(value)
-	if glob == "" {
-		if trimmed := strings.TrimRight(value, "/"); trimmed != "" {
-			return filepath.Dir(trimmed)
-		}
-		return value
-	}
-	if fixed == "" {
-		return "."
-	}
-	return fixed
+	exempt, pattern := r.Exemption.check(canon, true)
+	return exempt, pattern, nil
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {

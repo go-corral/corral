@@ -491,8 +491,8 @@ func (c *Config) Validate(home string) error {
 		{"policy.pathPattern.includePaths", c.Policy.PathPattern.IncludePaths, true},
 	} {
 		for _, p := range list.paths {
-			if err := requirePolicyPath(list.key, p); err != nil {
-				return err
+			if !filepath.IsAbs(p) {
+				return fmt.Errorf("%s: %q must be a non-empty relative, absolute, or ~/ path", list.key, p)
 			}
 			if list.pattern {
 				if err := validatePattern(list.key, p); err != nil {
@@ -524,13 +524,6 @@ func (c *Config) Validate(home string) error {
 		return err
 	}
 
-	return nil
-}
-
-func requirePolicyPath(key, p string) error {
-	if !filepath.IsAbs(p) {
-		return fmt.Errorf("%s: %q must be a non-empty relative, absolute, or ~/ path", key, p)
-	}
 	return nil
 }
 
@@ -567,25 +560,22 @@ func (c *Config) EffectiveBlockedPaths(home string) []string {
 }
 
 func (c *Config) expandPaths(home string) {
-	exp := func(ss []string, pattern bool) {
+	exp := func(ss []string, h string) {
 		for i := range ss {
 			if ss[i] != "" {
-				h := home
-				if pattern {
-					h = escapeGlob(home)
-				}
 				ss[i] = filepath.Clean(expandTilde(ss[i], h))
 			}
 		}
 	}
-	exp(c.Providers.Paths.RW, false)
-	exp(c.Providers.Paths.RO, false)
-	exp(c.Providers.Block.Directories, false)
-	exp(c.Providers.Block.Files, false)
-	exp(c.Policy.SecretScan.SkipPaths, false)
-	exp(c.Policy.SecretScan.IncludePaths, true)
-	exp(c.Policy.PathPattern.SkipPaths, false)
-	exp(c.Policy.PathPattern.IncludePaths, true)
+	patternHome := escapeGlob(home)
+	exp(c.Providers.Paths.RW, home)
+	exp(c.Providers.Paths.RO, home)
+	exp(c.Providers.Block.Directories, home)
+	exp(c.Providers.Block.Files, home)
+	exp(c.Policy.SecretScan.SkipPaths, home)
+	exp(c.Policy.SecretScan.IncludePaths, patternHome)
+	exp(c.Policy.PathPattern.SkipPaths, home)
+	exp(c.Policy.PathPattern.IncludePaths, patternHome)
 	if c.Policy.Audit.Path != "" {
 		c.Policy.Audit.Path = filepath.Clean(expandTilde(c.Policy.Audit.Path, home))
 	}
