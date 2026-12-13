@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 
 	"github.com/go-corral/corral/internal/agents"
 	"github.com/go-corral/corral/internal/alwaysblocked"
@@ -119,7 +120,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	if err != nil {
 		return nil, err
 	}
-	roots, err := canonicalizeAll(append(cfg.ConfigBlockedDirs(in.Home), cfg.ConfigBlockedFiles(in.Home)...), fsys)
+	roots, err := canonicalizeAll(slices.Concat(cfg.ConfigBlockedDirs(in.Home), cfg.ConfigBlockedFiles(in.Home)), fsys)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +138,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	if err != nil {
 		return nil, err
 	}
-	pathExemption.Never = append(append([]string(nil), alwaysRoots...), roots...)
+	pathExemption.Never = slices.Concat(alwaysRoots, roots)
 
 	// Non-corral hook script paths from the active agent's settings.
 	hookPaths := canonicalHookPaths(files.hookPaths, fsys)
@@ -193,14 +194,11 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 }
 
 func buildExemption(fsys policy.FS, setting string, skip, include []string) (policy.Exemption, error) {
-	e := policy.Exemption{Setting: setting}
-	for _, raw := range skip {
-		root, err := policy.CanonicalizeRootIn(fsys, raw, "")
-		if err != nil {
-			return policy.Exemption{}, fmt.Errorf("%s.skipPaths %q: %w", setting, raw, err)
-		}
-		e.SkipRoots = append(e.SkipRoots, root)
+	roots, err := canonicalizeAll(skip, fsys)
+	if err != nil {
+		return policy.Exemption{}, fmt.Errorf("%s.skipPaths: %w", setting, err)
 	}
+	e := policy.Exemption{Setting: setting, SkipRoots: roots}
 	for _, raw := range include {
 		pattern, err := policy.CompileIncludePattern(fsys, raw)
 		if err != nil {
@@ -298,8 +296,7 @@ func auditProtectedPaths(base string, fsys policy.FS) map[string]string {
 	return out
 }
 
-// canonicalizeAll canonicalizes trusted deny roots in fsys, failing closed on any error except
-// a permission error on the root itself.
+// canonicalizeAll uses the lexical path on permission errors.
 func canonicalizeAll(paths []string, fsys policy.FS) ([]string, error) {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {

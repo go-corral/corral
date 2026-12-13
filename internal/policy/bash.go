@@ -30,7 +30,7 @@ func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 	if cmd == "" {
 		return Decision{}, false, nil
 	}
-	pb, perr := parseBash(cmd)
+	pb, perr := parseBash(cmd, len(r.Exemption.SkipRoots) != 0)
 	if perr != nil {
 		return Decision{
 			Action: Deny,
@@ -38,7 +38,7 @@ func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 			Reason: fmt.Sprintf("could not parse the shell command, so it cannot be verified safe: %v", perr),
 		}, true, nil
 	}
-	if d, hit := pb.check(r.Name(), bashPathCheck{ev: ev, self: r.SelfProtect, exemption: r.Exemption, file: pb.file}); hit {
+	if d, hit := pb.check(r.Name(), bashPathCheck{ev: ev, self: r.SelfProtect, exemption: r.Exemption, mayChangeDir: pb.mayChangeDir}); hit {
 		return d, true, nil
 	}
 	return Decision{}, false, nil
@@ -72,7 +72,7 @@ type parsedBash struct {
 	pipeDests      []simpleCommand
 	redirects      []redirect
 	shellProcSubst bool
-	file           *syntax.File
+	mayChangeDir   bool
 }
 
 type simpleCommand struct {
@@ -100,17 +100,24 @@ type redirect struct {
 	expanded bool
 }
 
-func parseBash(cmd string) (*parsedBash, error) {
+func parseBash(cmd string, checkDir bool) (*parsedBash, error) {
 	parser := syntax.NewParser(syntax.Variant(syntax.LangBash))
 	f, err := parser.Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		return nil, err
 	}
-	pb := &parsedBash{file: f}
+	pb := &parsedBash{}
 	dest := map[*syntax.Stmt]bool{}
 
 	syntax.Walk(f, func(n syntax.Node) bool {
 		switch x := n.(type) {
+		case *syntax.Word:
+			if checkDir && !pb.mayChangeDir {
+				switch strings.TrimPrefix(wordText(x).text, `\`) { // \cd skips an alias
+				case "cd", "pushd", "popd":
+					pb.mayChangeDir = true
+				}
+			}
 		case *syntax.CallExpr:
 			sc := callToSimple(x)
 			pb.cmds = append(pb.cmds, sc)
@@ -147,22 +154,6 @@ func parseBash(cmd string) (*parsedBash, error) {
 		}
 	}
 	return pb, nil
-}
-
-func hasDirectoryChangeWord(f *syntax.File) bool {
-	found := false
-	syntax.Walk(f, func(n syntax.Node) bool {
-		if !found {
-			if w, ok := n.(*syntax.Word); ok {
-				switch strings.TrimPrefix(wordText(w).text, `\`) { // \cd skips an alias
-				case "cd", "pushd", "popd":
-					found = true
-				}
-			}
-		}
-		return !found
-	})
-	return found
 }
 
 func flattenPipe(b *syntax.BinaryCmd) []*syntax.Stmt {
@@ -315,7 +306,7 @@ func (pb *parsedBash) check(ruleName string, paths bashPathCheck) (Decision, boo
 		if !rd.write {
 			continue
 		}
-		if reason, self, hit := paths.matchSensitive(argWord{text: rd.target, hasExpansion: rd.expanded}, true, true); hit {
+		if reason, self, hit := paths.matchSensitive(argWord{text: rd.target, hasExpansion: rd.expanded}, true); hit {
 			if self {
 				return deny(fmt.Sprintf("redirecting output into %s would disable corral", reason))
 			}
@@ -353,7 +344,7 @@ func (p bashPathCheck) checkRM(sc simpleCommand) (string, bool) {
 		case "", "/", "~", "$HOME", "/*":
 			return fmt.Sprintf("recursive delete of %q", a.text), true
 		}
-		if reason, _, hit := p.matchSensitive(a, true, true); hit {
+		if reason, _, hit := p.matchSensitive(a, true); hit {
 			return fmt.Sprintf("recursive delete of %s", reason), true
 		}
 	}
@@ -372,12 +363,11 @@ func (p bashPathCheck) checkFind(sc simpleCommand) (string, bool) {
 		return "", false
 	}
 	p.tree = true
-	searchRoot := true
 	for _, a := range sc.args() {
 		if strings.HasPrefix(a.text, "-") {
-			searchRoot = false
+			p.exemption = Exemption{}
 		}
-		if reason, _, hit := p.matchSensitive(a, true, searchRoot); hit {
+		if reason, _, hit := p.matchSensitive(a, true); hit {
 			return fmt.Sprintf("find -delete targeting %s", reason), true
 		}
 	}
@@ -392,7 +382,7 @@ func (p bashPathCheck) checkLn(sc simpleCommand) (string, bool) {
 		if strings.HasPrefix(a.text, "-") {
 			continue
 		}
-		if reason, self, hit := p.matchSensitive(a, true, true); hit {
+		if reason, self, hit := p.matchSensitive(a, true); hit {
 			if self {
 				return fmt.Sprintf("creating a link to %s would disable corral", reason), true
 			}
@@ -403,17 +393,17 @@ func (p bashPathCheck) checkLn(sc simpleCommand) (string, bool) {
 }
 
 type bashPathCheck struct {
-	ev        *HookEvent
-	self      SelfProtect
-	exemption Exemption
-	file      *syntax.File
-	tree      bool
+	ev           *HookEvent
+	self         SelfProtect
+	exemption    Exemption
+	mayChangeDir bool
+	tree         bool
 }
 
 // matchSensitive checks the raw word and, for a literal word, its canonical form. The raw word always
 // counts, so canonicalization can only add a deny. An exempt word skips classifySensitive but not
 // selfConfigMatch. self reports a hit on corral's own protected config.
-func (p bashPathCheck) matchSensitive(word argWord, checkSelf, checkExemption bool) (reason string, self bool, hit bool) {
+func (p bashPathCheck) matchSensitive(word argWord, checkSelf bool) (reason string, self bool, hit bool) {
 	text := word.text
 	candidates := []string{text}
 	var canon string
@@ -429,9 +419,7 @@ func (p bashPathCheck) matchSensitive(word argWord, checkSelf, checkExemption bo
 	for _, c := range candidates {
 		if r, h := classifySensitive(c); h && !exempt {
 			var pattern string
-			if checkExemption {
-				exempt, pattern = p.exemptWord(text, canon)
-			}
+			exempt, pattern = p.exemptWord(text, canon)
 			if !exempt {
 				return r + p.exemption.includeSuffix(pattern), false, true
 			}
@@ -446,7 +434,7 @@ func (p bashPathCheck) matchSensitive(word argWord, checkSelf, checkExemption bo
 }
 
 func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
-	if len(p.exemption.SkipRoots) == 0 || canon == "" || strings.HasPrefix(text, "-") || (!filepath.IsAbs(text) && hasDirectoryChangeWord(p.file)) {
+	if len(p.exemption.SkipRoots) == 0 || canon == "" || strings.HasPrefix(text, "-") || (!filepath.IsAbs(text) && p.mayChangeDir) {
 		return false, ""
 	}
 	// The shell uses a glob that matches no file as a literal path.
@@ -460,7 +448,7 @@ func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
 
 func (p bashPathCheck) firstSensitiveArg(args []argWord, checkSelf bool) (reason string, self bool, hit bool) {
 	for _, a := range args {
-		if r, s, h := p.matchSensitive(a, checkSelf, true); h {
+		if r, s, h := p.matchSensitive(a, checkSelf); h {
 			return r, s, h
 		}
 	}
