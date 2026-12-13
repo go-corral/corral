@@ -83,7 +83,8 @@ An exemption removes only the check of its own section. These keep their verdict
 The path check exempts a value only when corral can resolve its path. These values keep their deny:
 
 - A path that starts with `~`, or a path word that contains a variable, a brace, or a backslash. Write the absolute path.
-- A path that has `..` in or after its first glob segment, and a Bash word that has `..` after a directory name, such as `testdata/link/../a.pem`.
+- A Bash word that has a `..` segment, such as `../testdata/a.pem`. Write the absolute path.
+- A search pattern that has `..` in or after its first glob segment.
 - A relative word in a command that contains `cd`, `pushd`, or `popd`. Write an absolute path after a directory change.
 - A word that starts with `-` or `@`, and a `find` operand after its first `-` word, such as `-name '*.pem'`.
 - Each word of `ln`, and each word of a command whose name is a variable, such as `$SUDO rm`.
