@@ -90,10 +90,6 @@ func (e Exemption) checkRaw(fsys FS, value, searchDir string, tree bool) (exempt
 		return false, "", nil
 	}
 	fixed, glob := splitExemptionPath(value)
-	return e.checkTarget(fsys, fixed, searchDir, tree || glob != "")
-}
-
-func (e Exemption) checkTarget(fsys FS, fixed, searchDir string, tree bool) (bool, string, error) {
 	if !filepath.IsAbs(searchDir) {
 		searchDir = ""
 	}
@@ -104,7 +100,7 @@ func (e Exemption) checkTarget(fsys FS, fixed, searchDir string, tree bool) (boo
 	if err != nil {
 		return false, "", err
 	}
-	exempt, includedBy := e.check(canon, tree)
+	exempt, includedBy = e.check(canon, tree || glob != "")
 	return exempt, includedBy, nil
 }
 

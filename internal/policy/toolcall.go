@@ -223,10 +223,8 @@ func (c *toolCall) decodeCommand() (string, error) {
 }
 
 type searchCandidate struct {
-	text, dir    string
-	source, base string // original inputs that a join or clean can obscure
-	tree         bool
-	multiFilter  bool
+	text, target string
+	err          error
 }
 
 // decodeGlob returns the non-empty patterns a search tool could act on: the raw pattern, Grep's glob
@@ -250,33 +248,68 @@ func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 		return nil, err
 	}
 	cwd := c.ev.Cwd
+	if !filepath.IsAbs(cwd) {
+		cwd = ""
+	}
 	var out []searchCandidate
+	candidate := func(text, target string) searchCandidate {
+		s := searchCandidate{text: text}
+		if target != "" {
+			s.target, s.err = lexicalAbs(target, cwd)
+		}
+		return s
+	}
+	baseOK := resolvableValue(path)
 	for i, s := range []string{pattern, glob} {
 		if s == "" {
 			continue
 		}
-		candidate := searchCandidate{text: s, dir: cwd, multiFilter: multiSearchFilter(i == 1, s, c.ev.ToolName)}
+		var fixed string
+		multiFilter := i == 1 && c.ev.ToolName == "Grep" && strings.ContainsAny(s, " ,")
+		if !multiFilter {
+			fixed = searchFilterDir(s)
+		}
+		var joined string
+		if baseOK && fixed != "" {
+			joined = filepath.Join(path, fixed)
+		}
 		if path != "" && !filepath.IsAbs(s) {
-			candidate.base, candidate.dir = path, path
-			if !filepath.IsAbs(path) {
-				candidate.dir = filepath.Join(cwd, path)
+			cand := candidate(s, joined)
+			out = append(out, cand)
+			cand.text = filepath.Join(path, s)
+			out = append(out, cand)
+		} else {
+			out = append(out, candidate(s, fixed))
+			if path != "" {
+				out = append(out, candidate(filepath.Join(path, s), joined))
 			}
 		}
-		out = append(out, candidate)
 	}
 	if path != "" {
-		out = append(out, searchCandidate{text: path, dir: cwd, tree: true})
-		for i, s := range []string{pattern, glob} {
-			if s != "" {
-				out = append(out, searchCandidate{text: filepath.Join(path, s), dir: cwd, source: s, base: path, multiFilter: multiSearchFilter(i == 1, s, c.ev.ToolName)})
-			}
+		var target string
+		if baseOK {
+			target = path
 		}
+		out = append(out, candidate(path, target))
 	}
 	return out, nil
 }
 
-func multiSearchFilter(isGlob bool, value, tool string) bool {
-	return isGlob && tool == "Grep" && strings.ContainsAny(value, " ,")
+func searchFilterDir(value string) string {
+	if !resolvableValue(value) || strings.Contains(filepath.Base(value), "..") {
+		return ""
+	}
+	fixed, glob := splitExemptionPath(value)
+	if glob == "" {
+		if trimmed := strings.TrimRight(value, "/"); trimmed != "" {
+			return filepath.Dir(trimmed)
+		}
+		return value
+	}
+	if fixed == "" {
+		return "."
+	}
+	return fixed
 }
 
 // canonical returns the canonical form of a raw event path, resolved in the event's filesystem and

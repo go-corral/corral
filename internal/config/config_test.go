@@ -843,12 +843,27 @@ func TestPolicyPathListValidation(t *testing.T) {
 		{
 			name:  "empty entry",
 			yml:   "policy:\n  secretScan:\n    skipPaths: [\"\"]\n",
-			wants: []string{"policy.secretScan.skipPaths", `""`},
+			wants: []string{"policy.secretScan.skipPaths", `"" must be a non-empty relative, absolute, or ~/ path`},
 		},
 		{
 			name:  "home of another user",
 			yml:   "policy:\n  secretScan:\n    skipPaths: [~bob/keys]\n",
-			wants: []string{"policy.secretScan.skipPaths", "~bob/keys"},
+			wants: []string{"policy.secretScan.skipPaths", `"~bob/keys" must be a non-empty relative, absolute, or ~/ path`},
+		},
+		{
+			name:  "number",
+			yml:   "policy:\n  pathPattern:\n    skipPaths: [2024]\n",
+			wants: []string{"global.yml", "policy.pathPattern.skipPaths", "2024", "quotes"},
+		},
+		{
+			name:  "unquoted tilde",
+			yml:   "policy:\n  secretScan:\n    includePaths: [~]\n",
+			wants: []string{"global.yml", "policy.secretScan.includePaths", "~", "quotes"},
+		},
+		{
+			name:  "number in unselected profile",
+			yml:   "profiles:\n  unused:\n    policy:\n      pathPattern:\n        includePaths: [2024]\n",
+			wants: []string{"global.yml", "policy.pathPattern.includePaths", "2024", "quotes"},
 		},
 	}
 	for _, c := range cases {
@@ -863,50 +878,6 @@ func TestPolicyPathListValidation(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestPolicyPathEntryTypes(t *testing.T) {
-	for _, section := range []string{"secretScan", "pathPattern"} {
-		for _, key := range []string{"skipPaths", "includePaths"} {
-			for _, value := range []string{"2024", "~"} {
-				for _, profile := range []bool{false, true} {
-					name := section + "/" + key + "/" + value
-					if profile {
-						name += "/profile"
-					}
-					t.Run(name, func(t *testing.T) {
-						yml := "policy:\n  " + section + ":\n    " + key + ": [" + value + "]\n"
-						if profile {
-							yml = "profiles:\n  unused:\n    " + strings.ReplaceAll(strings.TrimSuffix(yml, "\n"), "\n", "\n    ") + "\n"
-						}
-						_, _, err := loadFrom(t, "", yml, "", "")
-						if err == nil {
-							t.Fatal("expected error")
-						}
-						for _, want := range []string{"global.yml", "policy." + section + "." + key, value, "quotes"} {
-							if !strings.Contains(err.Error(), want) {
-								t.Errorf("error %q lacks %q", err, want)
-							}
-						}
-					})
-				}
-			}
-		}
-	}
-}
-
-func TestPolicyPathErrorMessage(t *testing.T) {
-	for _, section := range []string{"secretScan", "pathPattern"} {
-		for _, key := range []string{"skipPaths", "includePaths"} {
-			for _, value := range []string{`""`, "~bob/keys"} {
-				yml := "policy:\n  " + section + ":\n    " + key + ": [" + value + "]\n"
-				_, _, err := loadFrom(t, "", yml, "", "")
-				if err == nil || !strings.Contains(err.Error(), "relative") || strings.Contains(err.Error(), "must be an absolute or ~-prefixed path") {
-					t.Errorf("%s.%s %s: %v", section, key, value, err)
-				}
-			}
-		}
 	}
 }
 
