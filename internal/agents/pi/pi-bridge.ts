@@ -21,7 +21,10 @@
  */
 import * as fs from "node:fs";
 import * as net from "node:net";
+import * as os from "node:os";
+import * as nodePath from "node:path";
 import * as readline from "node:readline";
+import { fileURLToPath } from "node:url";
 
 const HOOK_TIMEOUT_MS = 15000;
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -45,6 +48,15 @@ const TOOL_MAP = {
   grep: { name: "Grep" },
 };
 
+// resolvePath resolves a tool path like pi's resolveToCwd, so the policy checks the path that pi opens.
+function resolvePath(p) {
+  let s = p.replace(/[\u{A0}\u{2000}-\u{200A}\u{202F}\u{205F}\u{3000}]/gu, " ");
+  if (s.startsWith("@")) s = s.slice(1);
+  if (s === "~" || s.startsWith("~/")) s = nodePath.join(os.homedir(), s.slice(2));
+  else if (s.startsWith("file://")) s = fileURLToPath(s);
+  return nodePath.resolve(s);
+}
+
 // toClaude maps a pi tool name + input object to the Claude-shaped {tool_name, tool_input}
 // corral's rules expect. An unknown tool passes through with its name and input untouched.
 function toClaude(piName, input) {
@@ -53,7 +65,7 @@ function toClaude(piName, input) {
   if (!m) return { tool_name: String(piName), tool_input: src };
   const keys = m.keys || {};
   const out = {};
-  for (const k of Object.keys(src)) out[keys[k] || k] = src[k];
+  for (const k of Object.keys(src)) out[keys[k] || k] = k === "path" && typeof src[k] === "string" ? resolvePath(src[k]) : src[k];
   if (m.edits && Array.isArray(out.edits)) {
     out.edits = out.edits.map((e) => ({
       old_string: e && e.oldText != null ? e.oldText : (e && e.old_string) || "",
