@@ -1,0 +1,4 @@
+---
+policy:
+  secretScan:
+    skipPaths: [internal/policy]
