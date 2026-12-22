@@ -202,7 +202,9 @@ In every agent session, policy blocks writes and recursive deletes of `hooks.tom
 
 ### Vibe sign-in
 
-Vibe keeps sign-in data in the system keyring by default, and the sandbox on Linux may not reach it. As the alternative, set an API key: write `MISTRAL_API_KEY` to `$VIBE_HOME/.env`, or add the variable to [`providers.env.passthrough`](config.md#providersenv). Without a keyring, Vibe stores sign-in data in `$VIBE_HOME/oidc_tokens.json`.
+On Linux, a sandboxed Vibe does not see a sign-in that Vibe stored in the system keyring outside the sandbox. Sign in again inside the sandbox. Without a keyring, Vibe stores the sign-in in `$VIBE_HOME/oidc_tokens.json`, which later sessions can read.
+
+As the alternative, set an API key: write `MISTRAL_API_KEY` to `$VIBE_HOME/.env`, or add the variable to [`providers.env.passthrough`](config.md#providersenv).
 
 ### Vibe limits
 
