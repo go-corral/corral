@@ -12,10 +12,9 @@ import (
 	"strings"
 
 	"github.com/go-corral/corral/internal/agents/spec"
-	"github.com/go-corral/corral/internal/health"
 )
 
-type agent struct{}
+type agent struct{ managedDir string }
 
 func New() spec.Agent { return agent{} }
 
@@ -123,16 +122,4 @@ func (agent) Footprint() spec.Footprint {
 			"plugins":  "Vibe's plugins directory",
 		},
 	}
-}
-
-func (agent) Doctor(in spec.StatusInput) []health.Check {
-	return nil
-}
-
-func (agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
-	return spec.SyncReport{}, nil
-}
-
-func (agent) LaunchWarnings(in spec.StatusInput) []health.Check {
-	return nil
 }

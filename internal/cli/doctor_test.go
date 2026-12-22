@@ -256,11 +256,11 @@ func TestDoctorEnumeratesAllAgents(t *testing.T) {
 	home := t.TempDir()
 	isolateConfigEnv(t, home, home)
 	t.Setenv("CORRAL_DISABLE_HOOKS", "")
-	stubAgentBinaries(t, "claude", "pi")
+	stubAgentBinaries(t, "claude", "pi", "vibe")
 
 	out := captureStdout(t, func() { cmdDoctor(nil, "test") })
 
-	if !strings.Contains(out, "agents      ! claude hooks not registered +1\n") {
+	if !strings.Contains(out, "agents      ! claude hooks not registered +2\n") {
 		t.Errorf("the agents roll-up should name claude's missing hooks and count pi's warning:\n%s", out)
 	}
 	for _, want := range []string{
@@ -268,6 +268,8 @@ func TestDoctorEnumeratesAllAgents(t *testing.T) {
 		"→ corral sync claude\n",
 		"  ! pi              presence backstop not installed\n",
 		"→ corral sync pi\n",
+		"  ! vibe            hooks not registered\n",
+		"→ corral sync vibe\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("doctor should report %q:\n%s", want, out)

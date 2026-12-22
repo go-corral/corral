@@ -88,7 +88,10 @@ func documentsEqual(complete, outside, block map[string]any) bool {
 		return false
 	}
 	remaining := hookKeys(complete)
-	for _, wanted := range hookKeys(block) {
+	// Managed hooks can move within the file; user hooks must keep their order.
+	wantedKeys := hookKeys(block)
+	slices.Sort(wantedKeys)
+	for _, wanted := range wantedKeys {
 		i := slices.Index(remaining, wanted)
 		if i < 0 {
 			return false
@@ -104,7 +107,6 @@ func hookKeys(root map[string]any) []string {
 	for i, hook := range hooks {
 		keys[i] = fmt.Sprintf("%#v", hook)
 	}
-	slices.Sort(keys)
 	return keys
 }
 
@@ -113,13 +115,31 @@ func (d *hooksDocument) validateOutsideCollisions() error {
 	for _, hook := range hooks {
 		hook, _ := hook.(map[string]any)
 		name, _ := hook["name"].(string)
-		for _, definition := range hookDefinitions {
-			if name == definition.name {
-				return &hookError{cause: fmt.Sprintf("hook %q outside the marked block has a corral hook name", name)}
-			}
+		if isRegisteredHookName(name) {
+			return &hookError{cause: fmt.Sprintf("hook %q outside the marked block has a corral hook name", name)}
 		}
 	}
 	return nil
+}
+
+func hookNameCounts(root map[string]any) map[string]int {
+	hooks, _ := root["hooks"].([]any)
+	counts := make(map[string]int, len(hooks))
+	for _, hook := range hooks {
+		hook, _ := hook.(map[string]any)
+		name, _ := hook["name"].(string)
+		counts[name]++
+	}
+	return counts
+}
+
+func isRegisteredHookName(name string) bool {
+	for _, definition := range hookDefinitions {
+		if name == definition.name {
+			return true
+		}
+	}
+	return false
 }
 
 func hooksTOMLError(err error) error {
