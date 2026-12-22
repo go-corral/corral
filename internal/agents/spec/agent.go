@@ -1,6 +1,6 @@
 // Package spec is the agent contract: the Agent interface plus agent-neutral data types.
-// It imports only the leaf package health, so implementations and the registry can depend on
-// it without an import cycle.
+// It imports only leaf packages, so implementations and the registry can depend on it without
+// an import cycle.
 package spec
 
 import (
