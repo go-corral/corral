@@ -25,6 +25,7 @@ you ─ corral run ─▶ ┌─────────── sandbox ───
                     │ ~/.ssh, ~/.aws, … masked       │
                     │                                │
                     │ Claude Code / pi / opencode    │
+                    │ Vibe                           │
                     │    │ every tool call & prompt  │
                     │    ▼                           │
                     │ policy hook ── allow / block ──┼─▶ audit log
@@ -93,7 +94,7 @@ corral run claude -- <claude args> # launch claude inside the sandbox
 corral run claude --dry-run --     # print the exact sandbox command without launching
 ```
 
-Use `corral sync pi` or `opencode` for the other supported agents. See the [agent reference](docs/reference/agents.md).
+Use `corral sync pi`, `corral sync opencode`, or `corral sync vibe` for the other supported agents. See the [agent reference](docs/reference/agents.md).
 
 Tip: `alias claude='corral run claude --'` makes your agent run in corral by default.
 
