@@ -41,6 +41,9 @@ agents:
     args: []
   opencode:
     args: []
+  vibe:
+    telemetry: false
+    args: []
 providers:
   block:
     directories: []
@@ -64,6 +67,7 @@ providers:
       - PI_CODING_AGENT_DIR
       - PI_CODING_AGENT_SESSION_DIR
       - OPENCODE_CONFIG_DIR
+      - VIBE_HOME
     set: []
   notes:
     agent: []
@@ -142,7 +146,7 @@ only the section for the selected backend.
 
 - **Type:** string
 - **Default:** `claude`
-- **Valid:** `claude`, `pi`, `opencode`.
+- **Valid:** `claude`, `pi`, `opencode`, `vibe`.
 - **Behavior:** selects the agent that corral starts. A `corral run <agent>` overrides this setting for one launch.
 
 ### `agents.claude.claudeaiConnectors`
@@ -214,11 +218,19 @@ pi has no settings besides [`args`](#agentsagentargs). See
 
 opencode has no settings besides [`args`](#agentsagentargs).
 
+### `agents.vibe`
+
+Vibe accepts only [`args`](#agentsagentargs) and `telemetry`; other keys are rejected. The default is `telemetry: false`.
+
+With Vibe selected, corral sets `VIBE_ENABLE_TELEMETRY=false`, which also stops Vibe's feature rollouts. Set `telemetry: true` to leave telemetry and feature rollouts under Vibe's control.
+
+`VIBE_ENABLE_AUTO_UPDATE` is not reserved. An `env.set` entry can override it. corral warns before launch and uses the configured value after any confirmation.
+
 ### `agents.<agent>.args`
 
 - **Type:** list of strings
 - **Default:** `[]`
-- **Applies to:** `agents.claude.args`, `agents.pi.args`, and `agents.opencode.args`.
+- **Applies to:** `agents.claude.args`, `agents.pi.args`, `agents.opencode.args`, and `agents.vibe.args`.
 - **Behavior:** arguments that `corral run` passes to the agent.
 
 ```yaml
@@ -229,6 +241,8 @@ agents:
     args: [--model, sonnet]
   opencode:
     args: [--print-logs]
+  vibe:
+    args: [--continue]
 ```
 
 ### `providers`
@@ -331,7 +345,7 @@ writable. A read-only entry inside a read-write grant has no effect. `corral val
 
 #### `providers.env`
 
-- **`providers.env.passthrough`:** environment variable to pass into the sandbox environment when set. Default: `[TERM, COLORTERM, NO_COLOR, EDITOR, VISUAL, PAGER, TMPDIR, LANG, CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, PI_CODING_AGENT_SESSION_DIR, OPENCODE_CONFIG_DIR]`.
+- **`providers.env.passthrough`:** environment variable to pass into the sandbox environment when set. Default: `[TERM, COLORTERM, NO_COLOR, EDITOR, VISUAL, PAGER, TMPDIR, LANG, CLAUDE_CONFIG_DIR, PI_CODING_AGENT_DIR, PI_CODING_AGENT_SESSION_DIR, OPENCODE_CONFIG_DIR, VIBE_HOME]`.
 
 The sandbox clears the environment and copies only listed variables. Each entry must be
 a valid variable name and must not name one of corral's own `CORRAL_*` control markers.
@@ -378,6 +392,9 @@ names to this list.
     - `PI_CODING_AGENT_SESSION_DIR`
     - `OPENCODE_CONFIG_CONTENT`
     - `OPENCODE_CONFIG_DIR`
+    - `VIBE_HOME`
+    - `VIBE_EXPERIMENTAL_SHARED_APP_SERVER`
+    - `VIBE_ENABLE_TELEMETRY`
   - A name cannot be set to two different values. Repeating the same `{name, value}` in
     two layers collapses to one entry; a different value is a config error because lists
     merge rather than replace.
@@ -470,8 +487,8 @@ so `keep` never silences that warning.
 - **`path`** (string, default `""`): host directory to use as the sandbox's `$HOME`.
   corral expands `~`, and the resulting path must be absolute. An empty value uses
   `~/.cache/corral/home-<hash>`, where the stable hash identifies the selected agent's
-  config directory: `~/.claude`, `~/.pi`, `~/.config/opencode`, or the directory
-  `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, or `OPENCODE_CONFIG_DIR` points to. Each
+  config directory: `~/.claude`, `~/.pi`, `~/.config/opencode`, `~/.vibe`, or the directory
+  `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `OPENCODE_CONFIG_DIR`, or `VIBE_HOME` points to. Each
   agent and each relocated config directory therefore has its own private home. `corral validate` prints the resolved directory.
 - **`keep`** (list of strings, default none): private-home entries that intentionally
   shadow an allowed host path, relative to the private home (`.local/share/uv`; a leading
