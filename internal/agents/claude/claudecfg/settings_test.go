@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-corral/corral/internal/agents/spec"
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
@@ -258,7 +259,7 @@ func TestSyncPreservesLookalikeUserHooks(t *testing.T) {
 	}
 	// Exactly one genuine corral entry, regardless of how many times we synced. Compare against
 	// the JSON-encoded command (the file escapes the guard's inner quotes).
-	wantCmd, err := marshalNoEscape(guardedCommand(testBinary, "hook pre-tool-use"))
+	wantCmd, err := marshalNoEscape(spec.GuardedCommand(testBinary, "hook pre-tool-use", guardedMessage))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +270,7 @@ func TestSyncPreservesLookalikeUserHooks(t *testing.T) {
 
 // TestGuardedCommandShape pins the shell structure that preserves fail-closed exit status.
 func TestGuardedCommandShape(t *testing.T) {
-	cmd := guardedCommand(testBinary, hookSubcommand)
+	cmd := spec.GuardedCommand(testBinary, hookSubcommand, guardedMessage)
 
 	for _, want := range []string{
 		`if [ -x "` + testBinary + `" ]; then`,        // existence guard, path quoted
@@ -299,7 +300,7 @@ func TestGuardedCommandShape(t *testing.T) {
 // (the marker expansion) may appear, and no backtick at all — otherwise corral's own message
 // or path would be expanded, or a command substitution would run, on every hook invocation.
 func TestGuardedCommandHasNoStrayShellActiveChars(t *testing.T) {
-	cmd := guardedCommand(testBinary, hookSubcommand)
+	cmd := spec.GuardedCommand(testBinary, hookSubcommand, guardedMessage)
 	if strings.Contains(cmd, "`") {
 		t.Errorf("guarded command contains a backtick (command substitution): %s", cmd)
 	}
@@ -320,7 +321,7 @@ func TestGuardedCommandHasNoStrayShellActiveChars(t *testing.T) {
 // duplicate beside each existing entry.
 func TestGuardedCommandRoundTrip(t *testing.T) {
 	for _, sub := range corralHookSubcommands {
-		cmd := guardedCommand(testBinary, sub)
+		cmd := spec.GuardedCommand(testBinary, sub, guardedMessage)
 		bin, gotSub, ok := parseGuardedCommand(cmd)
 		if !ok {
 			t.Errorf("parseGuardedCommand rejected corral's own command for %q:\n%s", sub, cmd)
@@ -332,7 +333,7 @@ func TestGuardedCommandRoundTrip(t *testing.T) {
 	}
 	// A space-containing path (inert inside the quotes) must round-trip too.
 	spaced := "/home/u/My Tools/corral"
-	if bin, _, ok := parseGuardedCommand(guardedCommand(spaced, hookSubcommand)); !ok || bin != spaced {
+	if bin, _, ok := parseGuardedCommand(spec.GuardedCommand(spaced, hookSubcommand, guardedMessage)); !ok || bin != spaced {
 		t.Errorf("space-containing path did not round-trip: got %q ok=%v", bin, ok)
 	}
 }
@@ -388,7 +389,7 @@ func TestSyncMigratesBareRegistration(t *testing.T) {
 		t.Errorf("a legacy bare corral entry survived the migration:\n%s", s)
 	}
 	for _, sub := range corralHookSubcommands {
-		wantCmd, merr := marshalNoEscape(guardedCommand(testBinary, sub))
+		wantCmd, merr := marshalNoEscape(spec.GuardedCommand(testBinary, sub, guardedMessage))
 		if merr != nil {
 			t.Fatal(merr)
 		}
@@ -412,12 +413,12 @@ func TestSyncMigratesBareRegistration(t *testing.T) {
 func TestRemoveStripsBothShapes(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
-	otherGuarded := guardedCommand("/some/other/place/corral", hookSubcommand)
+	otherGuarded := spec.GuardedCommand("/some/other/place/corral", hookSubcommand, guardedMessage)
 	pre := `{
   "hooks": {
     "PreToolUse": [
       {"matcher": "*", "hooks": [
-        {"type": "command", "command": ` + mustJSON(t, guardedCommand(testBinary, hookSubcommand)) + `, "timeout": 10},
+        {"type": "command", "command": ` + mustJSON(t, spec.GuardedCommand(testBinary, hookSubcommand, guardedMessage)) + `, "timeout": 10},
         {"type": "command", "command": ` + mustJSON(t, otherGuarded) + `, "timeout": 10},
         {"type": "command", "command": "/legacy/corral hook pre-tool-use", "timeout": 10},
         {"type": "command", "command": "/home/u/mine.sh"}

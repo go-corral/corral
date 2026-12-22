@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/go-corral/corral/internal/agents/spec"
 	"github.com/go-corral/corral/internal/sandbox"
 )
 
@@ -88,8 +89,8 @@ func Sync(opt SyncOptions) (rendered []byte, changed bool, err error) {
 		if opt.BinaryPath == "" {
 			return nil, false, errors.New("claudecfg: BinaryPath is required")
 		}
-		if err := validateBinaryPath(opt.BinaryPath); err != nil {
-			return nil, false, err
+		if err := spec.ValidateBinaryPath(opt.BinaryPath); err != nil {
+			return nil, false, fmt.Errorf("claudecfg: %w", err)
 		}
 	}
 	matcher := opt.Matcher
@@ -191,11 +192,6 @@ func atomicWrite(path string, data []byte, perm os.FileMode) error {
 	return os.Rename(tmpName, path)
 }
 
-func guardedCommand(binaryPath, sub string) string {
-	return `if [ -x "` + binaryPath + `" ]; then exec "` + binaryPath + `" ` + sub +
-		`; elif [ -n "$` + sandbox.SandboxEnvVar + `" ]; then echo "` + guardedMessage + `" >&2; exit 2; fi`
-}
-
 // parseGuardedCommand reports whether cmd is a guarded corral command, returning the binary
 // and subcommand. Both binary occurrences must match, the subcommand must be one corral
 // dispatches, and the binary's base name must be exactly "corral".
@@ -214,24 +210,6 @@ func parseGuardedCommand(cmd string) (binary, sub string, ok bool) {
 		}
 	}
 	return "", "", false
-}
-
-// validateBinaryPath refuses a binary path unsafe to embed in the hook command. The command
-// runs through `sh -c`, so `"`, `$`, backtick, `\`, and control characters are shell-active
-// inside the double quotes. A relative path is refused too: the hook runs from an arbitrary cwd.
-func validateBinaryPath(path string) error {
-	if !filepath.IsAbs(path) {
-		return fmt.Errorf("claudecfg: binary path %q must be absolute", path)
-	}
-	for _, r := range path {
-		switch {
-		case r == '"' || r == '$' || r == '`' || r == '\\':
-			return fmt.Errorf("claudecfg: binary path %q contains %q, which is shell-active in the persisted hook command — install corral at a plain path and re-run sync", path, r)
-		case r < 0x20 || r == 0x7f:
-			return fmt.Errorf("claudecfg: binary path %q contains a control character — install corral at a plain path and re-run sync", path)
-		}
-	}
-	return nil
 }
 
 func upsertCorralHook(hooks map[string]json.RawMessage, event, matcher, command string, timeout int) error {
@@ -358,17 +336,17 @@ func render(existing []byte, mode renderMode, binaryPath, matcher string, timeou
 
 	switch mode {
 	case renderAdd:
-		if err := upsertCorralHook(hooks, "PreToolUse", matcher, guardedCommand(binaryPath, hookSubcommand), timeout); err != nil {
+		if err := upsertCorralHook(hooks, "PreToolUse", matcher, spec.GuardedCommand(binaryPath, hookSubcommand, guardedMessage), timeout); err != nil {
 			return nil, false, err
 		}
-		if err := upsertCorralHook(hooks, "PostToolUse", PostToolUseMatcher, guardedCommand(binaryPath, hookSubcommandPostToolUse), timeout); err != nil {
+		if err := upsertCorralHook(hooks, "PostToolUse", PostToolUseMatcher, spec.GuardedCommand(binaryPath, hookSubcommandPostToolUse, guardedMessage), timeout); err != nil {
 			return nil, false, err
 		}
 		// SessionStart/UserPromptSubmit: matcher omitted (match-all, not regex).
-		if err := upsertCorralHook(hooks, "SessionStart", "", guardedCommand(binaryPath, hookSubcommandSessionStart), timeout); err != nil {
+		if err := upsertCorralHook(hooks, "SessionStart", "", spec.GuardedCommand(binaryPath, hookSubcommandSessionStart, guardedMessage), timeout); err != nil {
 			return nil, false, err
 		}
-		if err := upsertCorralHook(hooks, "UserPromptSubmit", "", guardedCommand(binaryPath, hookSubcommandUserPromptSubmit), timeout); err != nil {
+		if err := upsertCorralHook(hooks, "UserPromptSubmit", "", spec.GuardedCommand(binaryPath, hookSubcommandUserPromptSubmit, guardedMessage), timeout); err != nil {
 			return nil, false, err
 		}
 	case renderStrip:
