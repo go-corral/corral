@@ -13,14 +13,14 @@ import (
 )
 
 func (a agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
-	path := a.syncPath(in)
+	path := in.SettingsPath
+	if path == "" {
+		path = a.userHooksPath(in.Home, in.Host)
+	}
 	before, err := os.ReadFile(path)
 	absent := errors.Is(err, fs.ErrNotExist)
 	if err != nil && !absent {
 		return spec.SyncReport{}, fmt.Errorf("read %s: %w", path, err)
-	}
-	if absent {
-		before = nil
 	}
 	if in.Remove {
 		return a.removeSync(in, path, before, absent)
@@ -40,14 +40,11 @@ func (a agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 		}
 		return spec.SyncReport{Messages: []string{message}}, nil
 	}
-	var after []byte
 	verb := "registered"
 	if state == hookStateStale {
-		after, err = replaceHooksBlock(before, expected)
 		verb = "updated"
-	} else {
-		after, err = addHooksBlock(before, expected)
 	}
+	after, err := setHooksBlock(before, expected)
 	if err != nil {
 		return spec.SyncReport{}, fmt.Errorf("%s: %w", path, err)
 	}
@@ -63,7 +60,7 @@ func (a agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 			return spec.SyncReport{}, err
 		}
 	}
-	return changeReport(path, before, after, in.DryRun, verb, false), nil
+	return changeReport(path, before, after, in.DryRun, verb), nil
 }
 
 func (a agent) removeSync(in spec.SyncInput, path string, before []byte, absent bool) (spec.SyncReport, error) {
@@ -88,14 +85,7 @@ func (a agent) removeSync(in spec.SyncInput, path string, before []byte, absent 
 			return spec.SyncReport{}, fmt.Errorf("remove %s: %w", path, err)
 		}
 	}
-	return changeReport(path, before, after, in.DryRun, "removed", true), nil
-}
-
-func (a agent) syncPath(in spec.SyncInput) string {
-	if in.SettingsPath != "" {
-		return in.SettingsPath
-	}
-	return filepath.Join(a.ConfigDir(in.Home, in.Host), "hooks.toml")
+	return changeReport(path, before, after, in.DryRun, "removed"), nil
 }
 
 func writeHooksFile(path string, data []byte) error {
@@ -118,13 +108,13 @@ func removeHooksFile(path string) error {
 	return nil
 }
 
-func changeReport(path string, before, after []byte, dryRun bool, verb string, remove bool) spec.SyncReport {
+func changeReport(path string, before, after []byte, dryRun bool, verb string) spec.SyncReport {
 	head := "updated " + path
 	if dryRun {
 		head = path + " would change (dry-run, not written)"
 	}
 	to := "after sync"
-	if remove {
+	if verb == "removed" {
 		to = "after removal"
 	}
 	return spec.SyncReport{

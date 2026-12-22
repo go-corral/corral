@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,11 +59,9 @@ func TestVibeSyncFreshRegistrationAndCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts := hookNameCounts(root)
-	for _, name := range hookNames() {
-		if counts[name] != 1 {
-			t.Errorf("hook %q occurs %d times, want once", name, counts[name])
-		}
+	hooks, _ := root["hooks"].([]any)
+	if len(hooks) != len(hookNames()) || !slices.Equal(corralHookNames(root), hookNames()) {
+		t.Errorf("hooks = %v, want each corral hook once", hooks)
 	}
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0o644 {
@@ -108,7 +107,7 @@ func TestVibeSyncReplacesStaleBlock(t *testing.T) {
 	}
 	path := filepath.Join(home, ".vibe", "hooks.toml")
 	oldData := readVibeTestFile(t, path)
-	oldBlock, err := findHooksBlock(oldData)
+	oldBlock, err := locateHooksBlock(oldData)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +115,7 @@ func TestVibeSyncReplacesStaleBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	newData := readVibeTestFile(t, path)
-	newBlock, err := findHooksBlock(newData)
+	newBlock, err := locateHooksBlock(newData)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,12 +147,20 @@ func TestVibeSyncDryRunDoesNotWrite(t *testing.T) {
 }
 
 func TestVibeSyncRefusalsLeaveFileUnchanged(t *testing.T) {
+	block := string(testRenderedHooks(t, testHooksBinary))
+	const user = "[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n"
+	const inline = "hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n"
 	tests := []struct {
 		name, data, cause string
 	}{
 		{name: "invalid TOML", data: "[[hooks]]\nname = \"user\"\nthis is bad\n", cause: "line 3"},
-		{name: "inline array", data: "hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n", cause: "inline array"},
-		{name: "unpaired marker", data: "# corral:begin\n", cause: "begin marker"},
+		{name: "inline array", data: inline, cause: "inline array"},
+		{name: "inline array with a block", data: inline + block, cause: "inline array"},
+		{name: "key after the block", data: block + "match = \"main\"\n", cause: "changes another TOML value"},
+		{name: "subtable after the block", data: user + block + "[hooks.extra]\nx = 1\n", cause: "changes another TOML value"},
+		{name: "marker in array", data: "x = [\n# corral:begin\n# corral:end\n]\n", cause: "string or array"},
+		{name: "unpaired begin marker", data: "# corral:begin\n", cause: "begin marker"},
+		{name: "unpaired end marker", data: user + "# corral:end\n", cause: "line 5: corral block"},
 		{name: "marker in string", data: "description = \"\"\"\n# corral:begin\n# corral:end\n\"\"\"\n", cause: "TOML string"},
 		{name: "name collision", data: "[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n", cause: "corral-pre-tool"},
 	}
@@ -202,11 +209,11 @@ func TestVibeSyncRemoveScenarios(t *testing.T) {
 		if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
 			t.Fatal(err)
 		}
-		writeVibeTestFile(t, path, testConcat(readVibeTestFile(t, path), after))
+		writeVibeTestFile(t, path, slices.Concat(readVibeTestFile(t, path), after))
 		if _, err := a.Sync(spec.SyncInput{Home: home, Host: map[string]string{}, Remove: true}); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := readVibeTestFile(t, path), testConcat(before, after); !bytes.Equal(got, want) {
+		if got, want := readVibeTestFile(t, path), slices.Concat(before, after); !bytes.Equal(got, want) {
 			t.Fatalf("removed bytes = %q, want %q", got, want)
 		}
 	})
@@ -261,7 +268,7 @@ func TestVibeSyncRemoveScenarios(t *testing.T) {
 	t.Run("delete whitespace only file", func(t *testing.T) {
 		home := t.TempDir()
 		path := filepath.Join(home, ".vibe", "hooks.toml")
-		writeVibeTestFile(t, path, testConcat(testRenderedHooks(t, testHooksBinary), []byte(" \n\t\n")))
+		writeVibeTestFile(t, path, slices.Concat(testRenderedHooks(t, testHooksBinary), []byte(" \n\t\n")))
 		if _, err := (agent{}).Sync(spec.SyncInput{Home: home, Host: map[string]string{}, Remove: true}); err != nil {
 			t.Fatal(err)
 		}

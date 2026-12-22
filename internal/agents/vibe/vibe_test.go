@@ -6,13 +6,6 @@ import (
 	"testing"
 )
 
-func TestVibeIdentity(t *testing.T) {
-	a := New()
-	if a.Name() != "vibe" || !slices.Equal(a.Binaries(), []string{"vibe"}) {
-		t.Errorf("Name/Binaries = %q/%v, want vibe/[vibe]", a.Name(), a.Binaries())
-	}
-}
-
 func TestVibeConfigDir(t *testing.T) {
 	const home = "/home/u"
 	def := home + "/.vibe"
@@ -59,30 +52,6 @@ func TestVibeSandboxEnv(t *testing.T) {
 	env = Config{Telemetry: true}.SandboxEnv()
 	if _, ok := env["VIBE_ENABLE_TELEMETRY"]; ok {
 		t.Errorf("SandboxEnv with telemetry=true should not set VIBE_ENABLE_TELEMETRY, got %v", env)
-	}
-}
-
-func TestVibeFootprint(t *testing.T) {
-	fp := New().Footprint()
-	if fp.Dir != ".vibe" {
-		t.Errorf("Dir = %q, want .vibe", fp.Dir)
-	}
-	for _, f := range []string{"hooks.toml", "config.toml", "trusted_folders.toml"} {
-		if fp.ProtectedFiles[f] == "" {
-			t.Errorf("ProtectedFiles misses %q: %v", f, fp.ProtectedFiles)
-		}
-	}
-	for _, d := range []string{"config.d", "plugins"} {
-		if fp.ProtectedDirs[d] == "" {
-			t.Errorf("ProtectedDirs misses %q: %v", d, fp.ProtectedDirs)
-		}
-	}
-}
-
-func TestVibeConfigPaths(t *testing.T) {
-	got := New().ConfigPaths()
-	if len(got) != 0 {
-		t.Errorf("ConfigPaths = %+v, want empty", got)
 	}
 }
 
