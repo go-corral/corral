@@ -244,7 +244,7 @@ func probeToolName(data []byte) string {
 // the original result. It returns ExitAllow (the replacement rides in the JSON). Used both for a
 // real secret hit and for the ingress fail-closed path: because neither exit 2 nor decision:block
 // withholds a PostToolUse result, every ingress error replaces the result here instead. On the
-// near-impossible marshal failure it returns ExitBlock.
+// near-impossible marshal failure, or when out refuses the replacement, it returns ExitBlock.
 func WritePostToolUseReplace(out io.Writer, toolName string, origResponse []byte, marker string) int {
 	payload, err := json.Marshal(postToolUseUpdate{
 		HookSpecificOutput: postToolUseUpdatedOutput{
@@ -255,7 +255,9 @@ func WritePostToolUseReplace(out io.Writer, toolName string, origResponse []byte
 	if err != nil {
 		return ExitBlock
 	}
-	fmt.Fprintln(out, string(payload))
+	if _, err := fmt.Fprintln(out, string(payload)); err != nil {
+		return ExitBlock
+	}
 	return ExitAllow
 }
 
@@ -322,7 +324,8 @@ func (g *PostToolUseGate) Replace(marker string) int {
 	return g.code
 }
 
-// Forward writes payload, an already rendered answer, verbatim and returns code.
+// Forward writes payload, an already rendered answer, verbatim and returns code, or ExitBlock when
+// the write fails.
 // It shares the write-once rule with Replace. An empty payload writes nothing but still
 // counts as the write.
 func (g *PostToolUseGate) Forward(payload string, code int) int {
@@ -334,7 +337,9 @@ func (g *PostToolUseGate) Forward(payload string, code int) int {
 	g.written = true
 	g.code = code
 	if payload != "" {
-		_, _ = io.WriteString(g.out, payload)
+		if _, err := io.WriteString(g.out, payload); err != nil {
+			g.code = ExitBlock
+		}
 	}
 	return g.code
 }

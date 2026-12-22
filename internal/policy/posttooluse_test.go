@@ -379,3 +379,20 @@ func TestRunPostToolUseAllowsBashCleanResponse(t *testing.T) {
 		t.Errorf("a clean Bash response must produce no output (no suppression); got %q", out.String())
 	}
 }
+
+type refusingWriter struct{}
+
+func (refusingWriter) Write([]byte) (int, error) { return 0, errors.New("refused") }
+
+// A replacement or an answer that did not reach stdout must not end in exit 0.
+func TestPostToolUseGateWriteErrorBlocks(t *testing.T) {
+	if code := NewPostToolUseGate(refusingWriter{}).Replace("m"); code != ExitBlock {
+		t.Errorf("Replace = %d, want %d", code, ExitBlock)
+	}
+	if code := NewPostToolUseGate(refusingWriter{}).Forward("m", ExitAllow); code != ExitBlock {
+		t.Errorf("Forward = %d, want %d", code, ExitBlock)
+	}
+	if code := NewPostToolUseGate(refusingWriter{}).Forward("", ExitAllow); code != ExitAllow {
+		t.Errorf("Forward without an answer = %d, want %d", code, ExitAllow)
+	}
+}
