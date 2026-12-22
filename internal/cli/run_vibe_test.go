@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -140,6 +141,32 @@ func TestRunVibeDryRunArgs(t *testing.T) {
 	}
 	if got, want := r.agentArgs(t), []string{"--approval-policy", "ask", "--continue"}; !slices.Equal(got, want) {
 		t.Errorf("agent arguments = %v, want %v", got, want)
+	}
+}
+
+func TestRunVibeDryRunProjectHookWarning(t *testing.T) {
+	home, proj := fakeRunProject(t, "")
+	hookPath := filepath.Join(proj, ".vibe", "hooks.toml")
+	if err := os.MkdirAll(filepath.Dir(hookPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hook := []byte("\xef\xbb\xbf[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
+	if err := os.WriteFile(hookPath, hook, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var code int
+	stderr := captureStderr(t, func() {
+		_ = captureStdout(t, func() {
+			code = cmdRun([]string{"vibe", "--dry-run", "--home", home, "--project", proj}, "dev")
+		})
+	})
+	if code != 0 {
+		t.Fatalf("exit=%d\n%s", code, stderr)
+	}
+	for _, want := range []string{hookPath, "replaced", "corral-pre-tool"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("launch warning must contain %q:\n%s", want, stderr)
+		}
 	}
 }
 

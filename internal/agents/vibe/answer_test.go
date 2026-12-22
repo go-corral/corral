@@ -117,6 +117,8 @@ func TestEncodeAnswerErrors(t *testing.T) {
 		{"prompt block for a tool", vibe.EventPreTool, promptBlock()},
 		{"deny for a prompt", vibe.EventPreAgent, policyDeny(t)},
 		{"wrong event name", vibe.EventPreTool, strings.Replace(policyDeny(t), "PreToolUse", "PostToolUse", 1)},
+		{"post answer with session event name", vibe.EventPostTool, strings.Replace(post(`"x"`), "PostToolUse", "SessionStart", 1)},
+		{"session answer with post event name", vibe.EventSessionStart, strings.Replace(sessionNote(), "SessionStart", "PostToolUse", 1)},
 		{"trailing data", vibe.EventPreTool, policyDeny(t) + policyDeny(t)},
 		{"not JSON", vibe.EventPreTool, "x"},
 		{"null", vibe.EventPreTool, "null"},
@@ -131,6 +133,7 @@ func TestEncodeAnswerErrors(t *testing.T) {
 		{"image block", vibe.EventPostTool, post(`[{"type":"image","text":"x"}]`)},
 		{"block with another field", vibe.EventPostTool, post(`[{"type":"text","text":"x","a":1}]`)},
 		{"text type", vibe.EventPostTool, post(`[{"type":"text","text":1}]`)},
+		{"text block without text", vibe.EventPostTool, post(`[{"type":"text"}]`)},
 		{"approve", vibe.EventPreAgent, `{"decision":"approve","reason":"r"}`},
 		{"empty note", vibe.EventSessionStart, `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":""}}`},
 	} {

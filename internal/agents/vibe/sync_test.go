@@ -128,28 +128,6 @@ func TestVibeSyncAcceptsCRLF(t *testing.T) {
 	}
 }
 
-func TestVibeSyncPreservesUserBytes(t *testing.T) {
-	home := t.TempDir()
-	path := filepath.Join(home, ".vibe", "hooks.toml")
-	original := []byte("# user comment\n[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
-	writeVibeTestFile(t, path, original)
-	a := agent{}
-	if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
-		t.Fatal(err)
-	}
-	withBlock := readVibeTestFile(t, path)
-	if !bytes.HasPrefix(withBlock, original) {
-		t.Fatalf("sync changed user bytes:\n%s", withBlock)
-	}
-	report, err := a.Sync(spec.SyncInput{Home: home, Host: map[string]string{}, Remove: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !report.Changed || !bytes.Equal(readVibeTestFile(t, path), original) {
-		t.Fatalf("removal did not restore user bytes: %+v", report)
-	}
-}
-
 func TestVibeSyncReplacesStaleBlock(t *testing.T) {
 	home := t.TempDir()
 	a := agent{}
@@ -212,7 +190,10 @@ func TestVibeSyncRefusalsLeaveFileUnchanged(t *testing.T) {
 		{name: "marker in array", data: "x = [\n# corral:begin\n# corral:end\n]\n", cause: "string or array"},
 		{name: "unpaired begin marker", data: "# corral:begin\n", cause: "begin marker"},
 		{name: "unpaired end marker", data: user + "# corral:end\n", cause: "line 5: corral block"},
+		{name: "markers in wrong order", data: "# corral:end\n# corral:begin\n", cause: "begin marker"},
+		{name: "second begin marker", data: "# corral:begin\n# corral:begin\n# corral:end\n", cause: "begin marker"},
 		{name: "marker in string", data: "description = \"\"\"\n# corral:begin\n# corral:end\n\"\"\"\n", cause: "TOML string"},
+		{name: "marker in literal string", data: "description = '''\n# corral:begin\n# corral:end\n'''\n", cause: "TOML string"},
 		{name: "name collision", data: "[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n", cause: "corral-pre-tool"},
 	}
 	for _, tt := range tests {
@@ -230,13 +211,22 @@ func TestVibeSyncRefusalsLeaveFileUnchanged(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("one-line string marker is accepted", func(t *testing.T) {
+		home := t.TempDir()
+		path := filepath.Join(home, ".vibe", "hooks.toml")
+		writeVibeTestFile(t, path, []byte("description = \"# corral:begin - just text\"\n"))
+		if _, err := (agent{}).Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
 
 func TestVibeSyncRemoveScenarios(t *testing.T) {
 	t.Run("user hooks stay", func(t *testing.T) {
 		home := t.TempDir()
 		path := filepath.Join(home, ".vibe", "hooks.toml")
-		original := []byte("[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
+		original := []byte("# user comment\n[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
 		writeVibeTestFile(t, path, original)
 		a := agent{}
 		if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {

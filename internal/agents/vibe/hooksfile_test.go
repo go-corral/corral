@@ -193,88 +193,6 @@ func TestReplacePreservesHooksBeforeAndAfter(t *testing.T) {
 	}
 }
 
-func TestMarkerErrors(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		data string
-	}{
-		{name: "begin without end", data: "# corral:begin\n"},
-		{name: "end without begin", data: "# corral:end\n"},
-		{name: "wrong order", data: "# corral:end\n# corral:begin\n"},
-		{name: "duplicate begin", data: "# corral:begin\n# corral:begin\n# corral:end\n"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			state, err := checkHooks([]byte(tt.data), testRenderedHooks(t, testHooksBinary))
-			if err == nil || state != hookStateInvalid {
-				t.Fatalf("state = %q, err = %v", state, err)
-			}
-		})
-	}
-}
-
-func TestMarkerInsideTOMLString(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		data string
-	}{
-		{name: "basic", data: "description = \"\"\"\n# corral:begin - managed\n# corral:end\n\"\"\"\n"},
-		{name: "literal", data: "description = '''\n# corral:begin - managed\n# corral:end\n'''\n"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			state, err := checkHooks([]byte(tt.data), testRenderedHooks(t, testHooksBinary))
-			if err == nil || state != hookStateInvalid || !strings.Contains(err.Error(), "TOML string") {
-				t.Fatalf("state = %q, err = %v", state, err)
-			}
-		})
-	}
-
-	data := []byte("description = \"# corral:begin - just text\"\n")
-	state, err := checkHooks(data, testRenderedHooks(t, testHooksBinary))
-	if err != nil || state != hookStateMissing {
-		t.Fatalf("marker text in a one-line string: state = %q, err = %v", state, err)
-	}
-}
-
-func TestBlockCannotChangeFollowingHook(t *testing.T) {
-	block := testRenderedHooks(t, testHooksBinary)
-	data := slices.Concat(block, []byte("name = \"user-changed\"\n"))
-	state, err := checkHooks(data, block)
-	if err == nil || state != hookStateInvalid {
-		t.Fatalf("state = %q, err = %v", state, err)
-	}
-}
-
-func TestInvalidTOMLReportsLine(t *testing.T) {
-	data := []byte("[[hooks]]\nname = \"user\"\nthis is bad\n")
-	state, err := checkHooks(data, testRenderedHooks(t, testHooksBinary))
-	if err == nil || state != hookStateInvalid {
-		t.Fatalf("state = %q, err = %v", state, err)
-	}
-	if !strings.HasPrefix(err.Error(), "line 3: invalid TOML") {
-		t.Fatalf("error = %v, want line 3", err)
-	}
-}
-
-func TestInlineArrayRefused(t *testing.T) {
-	data := []byte("hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n")
-	original := append([]byte(nil), data...)
-	_, err := setHooksBlock(data, testRenderedHooks(t, testHooksBinary))
-	if err == nil || !strings.Contains(err.Error(), "[[hooks]]") || !strings.Contains(err.Error(), "inline array") {
-		t.Fatalf("error = %v", err)
-	}
-	if !bytes.Equal(data, original) {
-		t.Fatal("setHooksBlock modified its input")
-	}
-}
-
-func TestInlineArrayWithBlockRefused(t *testing.T) {
-	data := slices.Concat([]byte("hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n"), testRenderedHooks(t, testHooksBinary))
-	_, err := setHooksBlock(data, testRenderedHooks(t, testHooksBinary))
-	if err == nil || !strings.Contains(err.Error(), "[[hooks]]") || !strings.Contains(err.Error(), "inline array") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
 func TestNameCollisionRefused(t *testing.T) {
 	userHook := []byte("[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
 	block := testRenderedHooks(t, testHooksBinary)
@@ -300,6 +218,14 @@ func TestNameCollisionRefused(t *testing.T) {
 	removed, changed, err := removeHooksBlock(withBlock)
 	if err != nil || !changed || !bytes.Equal(removed, userHook) {
 		t.Fatalf("removal with an outside collision: bytes = %q, changed = %v, err = %v", removed, changed, err)
+	}
+}
+
+func TestRemoveBlockAfterEmptyLine(t *testing.T) {
+	data := slices.Concat([]byte("\n"), testRenderedHooks(t, testHooksBinary))
+	removed, changed, err := removeHooksBlock(data)
+	if err != nil || !changed || len(removed) != 0 {
+		t.Fatalf("removed = %q, changed = %v, err = %v; want an empty file", removed, changed, err)
 	}
 }
 
