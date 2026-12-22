@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-corral/corral/internal/agents/spec"
 )
 
 func TestAtomicWriteCreateTempFails(t *testing.T) {
@@ -23,7 +25,7 @@ func TestAtomicWriteCreateTempFails(t *testing.T) {
 		_ = os.Chmod(readOnlyDir, 0o755)
 	})
 
-	err := atomicWrite(target, data, 0o644)
+	err := spec.AtomicWrite(target, data, 0o644)
 	if err == nil {
 		t.Fatal("expected error from atomicWrite when CreateTemp fails")
 	}
@@ -57,7 +59,7 @@ func TestAtomicWriteWriteFails(t *testing.T) {
 		t.Fatalf("failed to create target as dir: %v", err)
 	}
 
-	err := atomicWrite(targetAsDir, data, 0o644)
+	err := spec.AtomicWrite(targetAsDir, data, 0o644)
 	if err == nil {
 		t.Fatal("expected error from atomicWrite when target is a directory")
 	}
@@ -83,7 +85,7 @@ func TestAtomicWriteSyncSucceeds(t *testing.T) {
 	target := filepath.Join(targetDir, "target.json")
 	data := []byte("test content that should be synced")
 
-	err := atomicWrite(target, data, 0o644)
+	err := spec.AtomicWrite(target, data, 0o644)
 	if err != nil {
 		t.Fatalf("atomicWrite failed: %v", err)
 	}
@@ -114,7 +116,7 @@ func TestAtomicWriteRenameSucceeds(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		iterStr := string(rune('0' + i))
 		updatedData := []byte("iteration " + iterStr + " content")
-		if err := atomicWrite(target, updatedData, 0o644); err != nil {
+		if err := spec.AtomicWrite(target, updatedData, 0o644); err != nil {
 			t.Fatalf("iteration %d: atomicWrite failed: %v", i, err)
 		}
 
@@ -141,7 +143,7 @@ func TestAtomicWriteRenameFails(t *testing.T) {
 
 	data := []byte("test data that will fail to rename")
 
-	err := atomicWrite(targetPath, data, 0o644)
+	err := spec.AtomicWrite(targetPath, data, 0o644)
 	if err == nil {
 		t.Fatal("expected error from atomicWrite when target is a directory")
 	}
@@ -167,7 +169,7 @@ func TestAtomicWriteCleansTempOnSuccess(t *testing.T) {
 	target := filepath.Join(targetDir, "target.json")
 	data := []byte("test data")
 
-	if err := atomicWrite(target, data, 0o644); err != nil {
+	if err := spec.AtomicWrite(target, data, 0o644); err != nil {
 		t.Fatalf("atomicWrite failed: %v", err)
 	}
 
@@ -191,7 +193,7 @@ func TestAtomicWriteCleansTempOnFailure(t *testing.T) {
 
 	data := []byte("test data")
 
-	err := atomicWrite(targetPath, data, 0o644)
+	err := spec.AtomicWrite(targetPath, data, 0o644)
 	if err == nil {
 		t.Fatal("expected error from atomicWrite")
 	}
@@ -214,7 +216,7 @@ func TestAtomicWritePermissions(t *testing.T) {
 	target := filepath.Join(targetDir, "target.json")
 	data := []byte("test")
 
-	err := atomicWrite(target, data, 0o600)
+	err := spec.AtomicWrite(target, data, 0o600)
 	if err != nil {
 		t.Fatalf("atomicWrite failed: %v", err)
 	}
@@ -233,7 +235,7 @@ func TestAtomicWritePreservesExistingMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := atomicWrite(target, []byte("new"), 0o644); err != nil {
+	if err := spec.AtomicWrite(target, []byte("new"), 0o644); err != nil {
 		t.Fatalf("atomicWrite failed: %v", err)
 	}
 
@@ -261,7 +263,7 @@ func TestAtomicWriteFollowsSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := atomicWrite(link, []byte("new"), 0o644); err != nil {
+	if err := spec.AtomicWrite(link, []byte("new"), 0o644); err != nil {
 		t.Fatalf("atomicWrite failed: %v", err)
 	}
 
