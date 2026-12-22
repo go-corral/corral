@@ -54,17 +54,15 @@ func TestVibeDoctorRegistrationStates(t *testing.T) {
 	}
 }
 
-func TestVibeDoctorWithoutBinaryAllowsUserHooks(t *testing.T) {
+func TestVibeDoctorWithoutBinaryPathWarns(t *testing.T) {
 	home := t.TempDir()
-	path := filepath.Join(home, ".vibe", "hooks.toml")
-	writeVibeTestFile(t, path, []byte("[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n"))
 	a := agent{managedDir: t.TempDir()}
 	if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
 		t.Fatal(err)
 	}
 	checks := a.Doctor(vibeStatus(home, "", ""))
-	if len(checks) == 0 || checks[0].State != health.OK {
-		t.Fatalf("doctor checks = %+v, want registered with user hooks", checks)
+	if len(checks) != 1 || checks[0].State != health.Warn || checks[0].Value != "not verified" || !strings.Contains(checks[0].Reason, "must be absolute") {
+		t.Fatalf("doctor checks = %+v, want an unverified registration", checks)
 	}
 }
 
@@ -77,7 +75,7 @@ func TestVibeDoctorRequiresEachHookOnce(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			data := bytes.Replace(testRenderedHooks(t, testHooksBinary), []byte(tt.old), []byte(tt.new), 1)
-			state, err := registrationState(data, testHooksBinary)
+			state, err := checkHooks(data, testRenderedHooks(t, testHooksBinary))
 			if err != nil || state != hookStateStale {
 				t.Fatalf("state = %q, err = %v", state, err)
 			}

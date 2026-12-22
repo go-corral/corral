@@ -45,7 +45,12 @@ func (a agent) userHookCheck(path, self string) health.Check {
 		check.Fix = "correct the file, then corral sync vibe"
 		return check
 	}
-	state, err := registrationState(data, self)
+	expected, err := renderHooks(self)
+	if err != nil {
+		check.Value, check.Reason = "not verified", path+": "+err.Error()
+		return check
+	}
+	state, err := checkHooks(data, expected)
 	switch {
 	case err != nil:
 		check.Value, check.Reason = "invalid", path+": "+err.Error()
@@ -58,41 +63,6 @@ func (a agent) userHookCheck(path, self string) health.Check {
 		check.Value, check.Reason = "stale", path+" has an older shape, or a different corral binary"
 	}
 	return check
-}
-
-func registrationState(data []byte, self string) (hookState, error) {
-	if self != "" {
-		expected, err := renderHooks(self)
-		if err != nil {
-			return hookStateInvalid, err
-		}
-		return checkHooks(data, expected)
-	}
-	doc, err := parseHooks(data)
-	if err != nil {
-		return hookStateInvalid, err
-	}
-	if err := doc.validateOutsideCollisions(); err != nil {
-		return hookStateInvalid, err
-	}
-	if doc.block == nil {
-		return hookStateMissing, nil
-	}
-	blockRoot, err := parseTOML(doc.block.text)
-	if err != nil {
-		return hookStateInvalid, err
-	}
-	hooks, _ := blockRoot["hooks"].([]any)
-	if len(hooks) != len(hookDefinitions) {
-		return hookStateStale, nil
-	}
-	counts := hookNameCounts(blockRoot)
-	for _, definition := range hookDefinitions {
-		if counts[definition.name] != 1 {
-			return hookStateStale, nil
-		}
-	}
-	return hookStateCurrent, nil
 }
 
 // managedHookFiles lists the files that Vibe reads from its managed directory.
@@ -133,14 +103,7 @@ func (a agent) otherHookChecks(in spec.StatusInput, launch bool) []health.Check 
 			checks = append(checks, health.Check{State: health.Warn, Label: "hooks", Value: "invalid", Reason: path + ": " + err.Error(), Fix: "edit " + path + " to valid TOML"})
 			continue
 		}
-		counts := hookNameCounts(root)
-		var names []string
-		for _, definition := range hookDefinitions {
-			if counts[definition.name] > 0 {
-				names = append(names, definition.name)
-			}
-		}
-		if len(names) > 0 {
+		if names := corralHookNames(root); len(names) > 0 {
 			checks = append(checks, health.Check{
 				State: health.Warn, Label: "hooks", Value: "replaced",
 				Reason: fmt.Sprintf("%s replaces corral's %s", path, strings.Join(names, ", ")),

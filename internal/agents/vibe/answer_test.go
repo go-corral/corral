@@ -75,6 +75,7 @@ func TestEncodeAnswer(t *testing.T) {
 		{"scanned mcp output", vibe.EventPostTool, scanDecoded(t, "mcp_a.b"), withheld},
 		{"two blocks", vibe.EventPostTool, `{"hookSpecificOutput":{"hookEventName":"PostToolUse","updatedToolOutput":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}}`, "a\nb"},
 		{"prompt block", vibe.EventPreAgent, promptBlock(), "warn\n<x>"},
+		{"key in another case", vibe.EventPreAgent, `{"Decision":"block","reason":"r"}`, "r"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := vibe.EncodeAnswer(tt.event, []byte(tt.answer))
@@ -122,7 +123,6 @@ func TestEncodeAnswerErrors(t *testing.T) {
 		{"allow", vibe.EventPreTool, pre(`"permissionDecision":"allow","permissionDecisionReason":"r"`)},
 		{"unknown inner field", vibe.EventPreTool, pre(deny + `,"updatedInput":{}`)},
 		{"unknown outer field", vibe.EventPreTool, `{"continue":true,` + pre(deny)[1:]},
-		{"field case", vibe.EventPreTool, pre(`"permissiondecision":"deny","permissionDecisionReason":"r"`)},
 		{"no reason", vibe.EventPreTool, pre(`"permissionDecision":"deny"`)},
 		{"empty reason", vibe.EventPreTool, pre(`"permissionDecision":"deny","permissionDecisionReason":""`)},
 		{"Bash result object", vibe.EventPostTool, gateReplace("", "")},

@@ -2,7 +2,7 @@ package vibe
 
 import (
 	"bytes"
-	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,14 +18,6 @@ func testRenderedHooks(t *testing.T, binary string) []byte {
 		t.Fatal(err)
 	}
 	return block
-}
-
-func testConcat(parts ...[]byte) []byte {
-	var out []byte
-	for _, part := range parts {
-		out = append(out, part...)
-	}
-	return out
 }
 
 func TestRenderHooks(t *testing.T) {
@@ -77,11 +69,11 @@ func TestRenderHooks(t *testing.T) {
 	if err != nil || state != hookStateCurrent {
 		t.Fatalf("current state = %q, err = %v", state, err)
 	}
-	found, err := findHooksBlock(block)
+	found, err := locateHooksBlock(block)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found == nil || found.start != 0 || found.end != len(block) || !bytes.Equal(found.text, block) {
+	if found == nil || found.start != 0 || found.end != len(block) {
 		t.Fatalf("found block = %+v, want the complete rendered block", found)
 	}
 	removed, changed, err := removeHooksBlock(block)
@@ -107,24 +99,19 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 		{name: "crlf", original: []byte("[[hooks]]\r\nname = \"user\"\r\ntype = \"pre_tool\"\r\ncommand = \"true\"\r\n")},
 		{name: "crlf no final newline", original: []byte("[[hooks]]\r\nname = \"user\"\r\ntype = \"pre_tool\"\r\ncommand = \"true\"")},
 		{name: "whitespace", original: []byte(" \n\t\n")},
+		{name: "trailing blank lines", original: []byte("x = 1\n\n\n")},
+		{name: "crlf trailing blank lines", original: []byte("x = 1\r\n\r\n\r\n")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			original := append([]byte(nil), tt.original...)
-			added, err := addHooksBlock(original, block)
+			added, err := setHooksBlock(original, block)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Equal(added[:len(original)], original) {
-				t.Fatalf("add changed the original prefix:\n%q", added)
-			}
-			want := testConcat(original, block)
+			want := block
 			if len(original) > 0 {
-				newline := []byte("\n")
-				if bytes.Contains(original, []byte("\r\n")) {
-					newline = []byte("\r\n")
-				}
-				want = testConcat(original, newline, normalizeHooksNewlines(block, newline))
+				want = slices.Concat(original, []byte("\n"), block)
 			}
 			if !bytes.Equal(added, want) {
 				t.Fatalf("add bytes = %q, want %q", added, want)
@@ -140,6 +127,15 @@ func TestAddRemoveRoundTrip(t *testing.T) {
 			if !changed || !bytes.Equal(removed, original) {
 				t.Fatalf("round trip = %q, changed = %v; want %q", removed, changed, original)
 			}
+			// An editor can convert the whole file, and then the separator is CRLF.
+			crlf := func(data []byte) []byte {
+				data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+				return bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))
+			}
+			removed, _, err = removeHooksBlock(crlf(added))
+			if err != nil || !bytes.Equal(removed, crlf(original)) {
+				t.Fatalf("CRLF removal = %q, err = %v; want %q", removed, err, crlf(original))
+			}
 		})
 	}
 }
@@ -149,25 +145,25 @@ func TestReplacePreservesHooksBeforeAndAfter(t *testing.T) {
 	after := []byte("[[hooks]]\nname = \"user-after\"\ntype = \"post_tool\"\ncommand = \"true\"\n")
 	oldBlock := testRenderedHooks(t, "/old/corral")
 	newBlock := testRenderedHooks(t, testHooksBinary)
-	withBlock, err := addHooksBlock(before, oldBlock)
+	withBlock, err := setHooksBlock(before, oldBlock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	withAfter := testConcat(withBlock, after)
+	withAfter := slices.Concat(withBlock, after)
 
 	state, err := checkHooks(withAfter, newBlock)
 	if err != nil || state != hookStateStale {
 		t.Fatalf("stale state = %q, err = %v", state, err)
 	}
-	oldFound, err := findHooksBlock(withAfter)
+	oldFound, err := locateHooksBlock(withAfter)
 	if err != nil {
 		t.Fatal(err)
 	}
-	replaced, err := replaceHooksBlock(withAfter, newBlock)
+	replaced, err := setHooksBlock(withAfter, newBlock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	newFound, err := findHooksBlock(replaced)
+	newFound, err := locateHooksBlock(replaced)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +179,7 @@ func TestReplacePreservesHooksBeforeAndAfter(t *testing.T) {
 	if err != nil || !changed {
 		t.Fatalf("remove: changed = %v, err = %v", changed, err)
 	}
-	if want := testConcat(before, after); !bytes.Equal(removed, want) {
+	if want := slices.Concat(before, after); !bytes.Equal(removed, want) {
 		t.Fatalf("removed bytes = %q, want %q", removed, want)
 	}
 }
@@ -232,7 +228,7 @@ func TestMarkerInsideTOMLString(t *testing.T) {
 
 func TestBlockCannotChangeFollowingHook(t *testing.T) {
 	block := testRenderedHooks(t, testHooksBinary)
-	data := testConcat(block, []byte("name = \"user-changed\"\n"))
+	data := slices.Concat(block, []byte("name = \"user-changed\"\n"))
 	state, err := checkHooks(data, block)
 	if err == nil || state != hookStateInvalid {
 		t.Fatalf("state = %q, err = %v", state, err)
@@ -245,8 +241,7 @@ func TestInvalidTOMLReportsLine(t *testing.T) {
 	if err == nil || state != hookStateInvalid {
 		t.Fatalf("state = %q, err = %v", state, err)
 	}
-	var hookErr *hookError
-	if !errors.As(err, &hookErr) || hookErr.line != 3 || !strings.Contains(err.Error(), "line 3") {
+	if !strings.HasPrefix(err.Error(), "line 3: invalid TOML") {
 		t.Fatalf("error = %v, want line 3", err)
 	}
 }
@@ -254,18 +249,18 @@ func TestInvalidTOMLReportsLine(t *testing.T) {
 func TestInlineArrayRefused(t *testing.T) {
 	data := []byte("hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n")
 	original := append([]byte(nil), data...)
-	_, err := addHooksBlock(data, testRenderedHooks(t, testHooksBinary))
+	_, err := setHooksBlock(data, testRenderedHooks(t, testHooksBinary))
 	if err == nil || !strings.Contains(err.Error(), "[[hooks]]") || !strings.Contains(err.Error(), "inline array") {
 		t.Fatalf("error = %v", err)
 	}
 	if !bytes.Equal(data, original) {
-		t.Fatal("addHooksBlock modified its input")
+		t.Fatal("setHooksBlock modified its input")
 	}
 }
 
 func TestInlineArrayWithBlockRefused(t *testing.T) {
-	data := testConcat([]byte("hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n"), testRenderedHooks(t, testHooksBinary))
-	_, err := addHooksBlock(data, testRenderedHooks(t, testHooksBinary))
+	data := slices.Concat([]byte("hooks = [{name = \"a\", type = \"post_agent\", command = \"true\"}]\n"), testRenderedHooks(t, testHooksBinary))
+	_, err := setHooksBlock(data, testRenderedHooks(t, testHooksBinary))
 	if err == nil || !strings.Contains(err.Error(), "[[hooks]]") || !strings.Contains(err.Error(), "inline array") {
 		t.Fatalf("error = %v", err)
 	}
@@ -279,7 +274,7 @@ func TestNameCollisionRefused(t *testing.T) {
 		run  func() error
 	}{
 		{name: "check", run: func() error { _, err := checkHooks(userHook, block); return err }},
-		{name: "add", run: func() error { _, err := addHooksBlock(userHook, block); return err }},
+		{name: "set", run: func() error { _, err := setHooksBlock(userHook, block); return err }},
 	} {
 		t.Run(operation.name, func(t *testing.T) {
 			err := operation.run()
@@ -289,8 +284,8 @@ func TestNameCollisionRefused(t *testing.T) {
 		})
 	}
 
-	withBlock := testConcat(userHook, []byte("\n"), block)
-	if _, err := replaceHooksBlock(withBlock, block); err == nil || !strings.Contains(err.Error(), "corral-pre-tool") {
+	withBlock := slices.Concat(userHook, []byte("\n"), block)
+	if _, err := setHooksBlock(withBlock, block); err == nil || !strings.Contains(err.Error(), "corral-pre-tool") {
 		t.Fatalf("replace error = %v", err)
 	}
 	removed, changed, err := removeHooksBlock(withBlock)
@@ -307,8 +302,8 @@ func TestRemoveMissingAndTextAfterBlock(t *testing.T) {
 	}
 
 	block := testRenderedHooks(t, testHooksBinary)
-	withBlock := testConcat(block, user)
-	found, err := findHooksBlock(withBlock)
+	withBlock := slices.Concat(block, user)
+	found, err := locateHooksBlock(withBlock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,9 +316,9 @@ func TestRemoveMissingAndTextAfterBlock(t *testing.T) {
 	}
 
 	after := []byte("[[hooks]]\nname = \"after\"\ntype = \"post_tool\"\ncommand = \"true\"\n")
-	withBlock = testConcat(user, block, after)
+	withBlock = slices.Concat(user, block, after)
 	removed, changed, err = removeHooksBlock(withBlock)
-	if err != nil || !changed || !bytes.Equal(removed, testConcat(user, after)) {
+	if err != nil || !changed || !bytes.Equal(removed, slices.Concat(user, after)) {
 		t.Fatalf("removal between user hooks: bytes = %q, changed = %v, err = %v", removed, changed, err)
 	}
 }

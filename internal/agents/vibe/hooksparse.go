@@ -15,7 +15,7 @@ func parseHooks(data []byte) (*hooksDocument, error) {
 	complete, completeErr := parseTOML(data)
 	if completeErr != nil {
 		if block != nil {
-			without := joinHooksBytes(data[:block.start], data[block.end:])
+			without := slices.Concat(data[:block.start], data[block.end:])
 			if _, err := parseTOML(without); err == nil {
 				if err := checkHookForm(without); err != nil {
 					return nil, err
@@ -27,34 +27,41 @@ func parseHooks(data []byte) (*hooksDocument, error) {
 	if markerErr != nil {
 		return nil, markerErr
 	}
-	doc := &hooksDocument{block: block}
 	if block == nil {
 		if err := checkHookForm(data); err != nil {
 			return nil, err
 		}
-		doc.outside = complete
-		return doc, nil
+		return &hooksDocument{outside: complete}, nil
 	}
-	without := joinHooksBytes(data[:block.start], data[block.end:])
+	line := lineAt(data, block.start)
+	without := slices.Concat(data[:block.start], data[block.end:])
 	outside, err := parseTOML(without)
 	if err != nil {
-		return nil, &hookError{line: block.begin + 1, cause: "cannot remove the marked block safely: " + err.Error()}
+		return nil, fmt.Errorf("line %d: cannot remove the marked block safely: %w", line, err)
 	}
 	if err := checkHookForm(without); err != nil {
 		return nil, err
 	}
-	blockRoot, err := parseTOML(block.text)
+	blockRoot, err := parseTOML(data[block.start:block.end])
 	if err != nil {
-		return nil, &hookError{line: block.begin + 1, cause: "invalid TOML in marked block: " + err.Error()}
+		return nil, fmt.Errorf("line %d: invalid TOML in marked block: %w", line, err)
 	}
-	if !hooksLists(complete) || !hooksLists(blockRoot) {
-		return nil, &hookError{cause: "hooks must be written as [[hooks]] tables, not an inline array"}
+	// The text before the block parses only when the block is not inside a string or an array. The
+	// complete file must then be the text outside the block, with the block's hooks in their place.
+	before, beforeErr := parseTOML(data[:block.start])
+	if beforeErr == nil {
+		hooksBefore, _ := before["hooks"].([]any)
+		hooks, _ := outside["hooks"].([]any)
+		added, _ := blockRoot["hooks"].([]any)
+		merged := maps.Clone(outside)
+		if len(added) > 0 {
+			merged["hooks"] = slices.Insert(slices.Clone(hooks), len(hooksBefore), added...)
+		}
+		if reflect.DeepEqual(complete, merged) {
+			return &hooksDocument{outside: outside, block: block}, nil
+		}
 	}
-	if !documentsEqual(complete, outside, blockRoot) {
-		return nil, &hookError{line: block.begin + 1, cause: "marked block is inside a TOML string or changes another TOML value"}
-	}
-	doc.outside = outside
-	return doc, nil
+	return nil, fmt.Errorf("line %d: marked block is inside a TOML string or array, or changes another TOML value", line)
 }
 
 func parseTOML(data []byte) (map[string]any, error) {
@@ -64,82 +71,32 @@ func parseTOML(data []byte) (map[string]any, error) {
 }
 
 func checkHookForm(data []byte) error {
-	probe := joinHooksBytes(data, hooksNewline(data), []byte("# corral:begin\n[[hooks]]\n# corral:end\n"))
-	if _, err := parseTOML(probe); err != nil {
-		return &hookError{cause: "hooks must be written as [[hooks]] tables, not an inline array"}
+	if _, err := parseTOML(slices.Concat(data, []byte("\n[[hooks]]\n"))); err != nil {
+		return errors.New("hooks must be written as [[hooks]] tables, not an inline array")
 	}
 	return nil
-}
-
-func hooksLists(root map[string]any) bool {
-	raw, ok := root["hooks"]
-	if !ok {
-		return true
-	}
-	_, ok = raw.([]any)
-	return ok
-}
-
-func documentsEqual(complete, outside, block map[string]any) bool {
-	a, b := maps.Clone(complete), maps.Clone(outside)
-	delete(a, "hooks")
-	delete(b, "hooks")
-	if !reflect.DeepEqual(a, b) {
-		return false
-	}
-	remaining := hookKeys(complete)
-	// Managed hooks can move within the file; user hooks must keep their order.
-	wantedKeys := hookKeys(block)
-	slices.Sort(wantedKeys)
-	for _, wanted := range wantedKeys {
-		i := slices.Index(remaining, wanted)
-		if i < 0 {
-			return false
-		}
-		remaining = slices.Delete(remaining, i, i+1)
-	}
-	return slices.Equal(remaining, hookKeys(outside))
-}
-
-func hookKeys(root map[string]any) []string {
-	hooks, _ := root["hooks"].([]any)
-	keys := make([]string, len(hooks))
-	for i, hook := range hooks {
-		keys[i] = fmt.Sprintf("%#v", hook)
-	}
-	return keys
 }
 
 func (d *hooksDocument) validateOutsideCollisions() error {
-	hooks, _ := d.outside["hooks"].([]any)
-	for _, hook := range hooks {
-		hook, _ := hook.(map[string]any)
-		name, _ := hook["name"].(string)
-		if isRegisteredHookName(name) {
-			return &hookError{cause: fmt.Sprintf("hook %q outside the marked block has a corral hook name", name)}
-		}
+	if names := corralHookNames(d.outside); len(names) > 0 {
+		return fmt.Errorf("hook %q outside the marked block has a corral hook name", names[0])
 	}
 	return nil
 }
 
-func hookNameCounts(root map[string]any) map[string]int {
+// corralHookNames returns the names of corral's hooks that root defines.
+func corralHookNames(root map[string]any) []string {
 	hooks, _ := root["hooks"].([]any)
-	counts := make(map[string]int, len(hooks))
-	for _, hook := range hooks {
-		hook, _ := hook.(map[string]any)
-		name, _ := hook["name"].(string)
-		counts[name]++
-	}
-	return counts
-}
-
-func isRegisteredHookName(name string) bool {
-	for _, definition := range hookDefinitions {
-		if name == definition.name {
-			return true
+	var names []string
+	for _, name := range hookNames() {
+		if slices.ContainsFunc(hooks, func(h any) bool {
+			hook, _ := h.(map[string]any)
+			return hook["name"] == name
+		}) {
+			names = append(names, name)
 		}
 	}
-	return false
+	return names
 }
 
 func hooksTOMLError(err error) error {
@@ -148,5 +105,5 @@ func hooksTOMLError(err error) error {
 	if errors.As(err, &decodeError) {
 		line, _ = decodeError.Position()
 	}
-	return &hookError{line: line, cause: fmt.Sprintf("invalid TOML: %v", err)}
+	return fmt.Errorf("line %d: invalid TOML: %w", line, err)
 }
