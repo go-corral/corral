@@ -104,10 +104,6 @@ func agentsArea(cfg *config.Config, cfgErr error, home string, homeErr error) do
 		configured = agents.LookupOrDefault(cfg.EffectiveAgent()).Name()
 	}
 	workDir, _ := os.Getwd()
-	// In the home directory, .vibe/hooks.toml is the user's own file, not a project's.
-	if sameDir(home, workDir) {
-		workDir = ""
-	}
 	var installed []string
 	for _, name := range agents.Known() {
 		ag, _ := agents.Lookup(name)

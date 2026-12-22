@@ -175,3 +175,15 @@ func TestVibeLaunchWarningsRegistrationStates(t *testing.T) {
 		t.Fatalf("invalid warnings = %+v", got)
 	}
 }
+
+// The user's own file is not a project file when the session starts in the home directory.
+func TestVibeOwnFileIsNoProjectFile(t *testing.T) {
+	home := t.TempDir()
+	a := agent{managedDir: t.TempDir()}
+	if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.LaunchWarnings(vibeStatus(home, testHooksBinary, home)); len(got) != 0 {
+		t.Errorf("warnings in the home directory = %+v, want none", got)
+	}
+}
