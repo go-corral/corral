@@ -49,6 +49,7 @@ Delete:
 
 - the four `hooks` entries in `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`)
 - `~/.pi/agent/extensions/corral-presence.ts` and `~/.config/opencode/plugins/corral-presence.js` (or `$OPENCODE_CONFIG_DIR/plugins/corral-presence.js`)
+- the marked Vibe block in `$VIBE_HOME/hooks.toml` (default `~/.vibe/hooks.toml`); keep other hooks
 - the remaining state: `~/.cache/corral`, `~/.local/state/corral`
 
 Paths assume the defaults: adjust for `$XDG_STATE_HOME`, `$XDG_CONFIG_HOME`, or `$CLAUDE_CONFIG_DIR` if you've overridden them.

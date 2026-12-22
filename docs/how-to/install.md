@@ -29,11 +29,13 @@ only after you have verified the downloaded binary.
 
 If no agent is specified, the default Claude Code will be used.
 
-1. Run `corral doctor claude`. Check that it finds the sandbox backend and `claude` binary.
-2. Run `corral sync claude` to register the policy hooks in `~/.claude/settings.json`.
+1. Run `corral doctor`. Check that it finds the sandbox backend and the selected agent binary.
+2. Run `corral sync <agent>` to register the agent's integration.
 3. Run `corral doctor`. Check that nothing needs attention.
-4. Start a session with `corral run claude -- <claude args>`.
+4. Start a session with `corral run <agent> -- <agent args>`.
 
 To see what the sandbox will enforce before launching, run `corral validate`.
 
 To upgrade later: [upgrade corral](upgrade.md).
+
+For Vibe, see [the Vibe reference](../reference/agents.md#vibe) for the sync step and sign-in.
