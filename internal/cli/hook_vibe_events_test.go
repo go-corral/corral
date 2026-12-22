@@ -48,9 +48,15 @@ func vibePost(t *testing.T, tool, text string, output any) string {
 	})
 }
 
-func vibePrompt(t *testing.T, kind, prompt string) string {
+// vibePrompt puts the text where Vibe does: in context, with an empty prompt, for an input that no
+// person sent.
+func vibePrompt(t *testing.T, kind, text string) string {
 	t.Helper()
-	return vibeEvent(t, "pre_agent", fields{"agent_name": "default", "turn_id": "t", "input_kind": kind, "prompt": prompt})
+	ev := fields{"agent_name": "default", "turn_id": "t", "input_kind": kind, "prompt": text}
+	if kind == "context" {
+		ev["prompt"], ev["context"] = "", text
+	}
+	return vibeEvent(t, "pre_agent", ev)
 }
 
 // runHook runs cmdHook with the event on stdin and resets the selected agent after the test.
@@ -498,20 +504,26 @@ func TestVibePostToolUseSignal(t *testing.T) {
 }
 
 func TestVibePromptSecret(t *testing.T) {
-	for _, kind := range []string{"user", "context"} {
-		t.Run(kind, func(t *testing.T) {
-			vibeProject(t, "")
-			t.Setenv(sandbox.PresenceAckEnvVar, "1")
-			ev := vibePrompt(t, kind, "key "+promptAWSKey)
-			code, stdout, _ := runHook(t, ev, "user-prompt-submit", "--agent", "vibe")
-			if reason := vibeDeny(t, stdout); code != policy.ExitAllow || !strings.Contains(reason, "AWS access key id") || strings.Contains(reason, promptAWSKey) {
-				t.Errorf("exit %d, reason %q", code, reason)
-			}
-			if code, stdout, _ := runHook(t, ev, "user-prompt-submit", "--agent", "vibe"); code != policy.ExitAllow || stdout != "" {
-				t.Errorf("same prompt again: exit %d, stdout %q", code, stdout)
-			}
-		})
-	}
+	t.Run("user", func(t *testing.T) {
+		vibeProject(t, "")
+		t.Setenv(sandbox.PresenceAckEnvVar, "1")
+		ev := vibePrompt(t, "user", "key "+promptAWSKey)
+		code, stdout, _ := runHook(t, ev, "user-prompt-submit", "--agent", "vibe")
+		if reason := vibeDeny(t, stdout); code != policy.ExitAllow || !strings.Contains(reason, "AWS access key id") || strings.Contains(reason, promptAWSKey) {
+			t.Errorf("exit %d, reason %q", code, reason)
+		}
+		if code, stdout, _ := runHook(t, ev, "user-prompt-submit", "--agent", "vibe"); code != policy.ExitAllow || stdout != "" {
+			t.Errorf("same prompt again: exit %d, stdout %q", code, stdout)
+		}
+	})
+	t.Run("context", func(t *testing.T) {
+		vibeProject(t, "")
+		t.Setenv(sandbox.PresenceAckEnvVar, "")
+		ev := vibePrompt(t, "context", "key "+promptAWSKey)
+		if code, stdout, stderr := runHook(t, ev, "user-prompt-submit", "--agent", "vibe"); code != policy.ExitAllow || stdout != "" || stderr != "" {
+			t.Errorf("exit %d, stdout %q, stderr %q; want no answer", code, stdout, stderr)
+		}
+	})
 	t.Run("dead sidecar", func(t *testing.T) {
 		vibeProject(t, "")
 		deadSidecar(t)
