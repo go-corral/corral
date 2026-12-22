@@ -49,9 +49,11 @@ those files.
 
 ### 2. The hook fails closed
 
-The `corral hook` policy path returns only allow or block for a tool call. Malformed input, an unknown event, a rule error, or another evaluation failure result in blocks. Inside a `corral run` session, the hook forwards each event to the sidecar. If the sidecar is missing, unreachable, silent or failing, `PreToolUse` blocks with `blocked by corral policy [hook:fail-closed]: cannot evaluate policy`. `PostToolUse` withholds the result. `UserPromptSubmit` scans the prompt and warns once asking for a resubmit when it recognizes a credential.
+The `corral hook` policy path returns only allow or block for a tool call. Malformed input, an unknown event, a rule error, or another evaluation failure result in blocks. Inside a `corral run` session, the hook forwards tool calls, prompts, and selected results to the sidecar. If the sidecar is missing, unreachable, silent or failing, `PreToolUse` blocks with `blocked by corral policy [hook:fail-closed]: cannot evaluate policy`. `PostToolUse` withholds the result. `UserPromptSubmit` scans the prompt and warns once asking for a resubmit when it recognizes a credential.
 
 The opencode and pi policy extensions send their events to the sidecar directly. A failed tool call or user command check blocks with `cannot evaluate policy` and the cause. A failed tool result check withholds the output. A failed prompt scan holds the prompt back and shows `cannot evaluate policy` with the cause. A failed session start request leaves the sandbox note out.
+
+A failed Vibe tool check blocks the call, and a failed Vibe output scan withholds the output.
 
 A post-tool response requires different mechanics because blocking after execution cannot remove data already returned by the tool. If response parsing or scanning fails, corral replaces the response with a withheld marker. It does not pass the original response through.
 
@@ -137,6 +139,7 @@ A `corral run` or `corral sync` cannot proceed with new or changed repository `.
 - **The `!` shell mode of Claude Code and opencode.** This mode runs a command entered by the user and inserts its output without a policy check, so corral cannot scan that output. Any secret deliberately exposed inside the sandbox could enter the conversation. Do not use `!` to read credential material. In Claude Code, `@file` mentions use the hooked `Read` tool and remain covered.
 - **Background shell output in opencode.** When a `shell` call runs in the background, opencode later adds its output to the conversation without a tool result, so the plugin does not scan it. The command itself is checked before it runs.
 - **An opencode policy plugin that fails to load.** opencode logs a warning and runs the session without the plugin. The OS sandbox still applies.
+- **Vibe limits.** See [the Vibe limits](../reference/agents.md#vibe-limits).
 - **Network egress.** The sandbox has normal network access. `net: none` is not
   implemented and is rejected during config loading. Treat every secret explicitly
   passed into the sandbox as reachable over the network.
@@ -166,6 +169,8 @@ or credential masking. If the registered corral binary is missing outside the sa
 the guarded registration skips it silently, which also means no policy enforcement.
 
 `corral sync pi` and `corral sync opencode` install a similar warning for a bare pi or opencode process. In opencode, the plugin replaces the first prompt of each session, and the user resubmits it to continue. A subagent session gets no warning. These plugins and extensions do not enforce policy: the policy extension or plugin is loaded only by `corral run pi` or `corral run opencode`. Removing or acknowledging a presence warning therefore does not create sandbox protection.
+
+`corral sync vibe` registers a `pre_agent` hook that blocks the first user prompt of a bare Vibe session once and names `corral run vibe`. The warning covers the main agent and user input. `CORRAL_PRESENCE_ACK=1` silences only the warning. `CORRAL_DISABLE_HOOKS=1` disables Vibe's hooks outside the sandbox. The hook still checks tool calls and scans prompts without a filesystem sandbox.
 
 These warnings use the launcher's `CORRAL_SANDBOX` marker only to distinguish a
 corral-launched session from a bare one. They are intended to catch an accidental bare
