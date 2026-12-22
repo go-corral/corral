@@ -80,7 +80,7 @@ byte-counted. See [audit-log.md](references/reference/audit-log.md).
 corral has two execution paths:
 
 - `corral run` builds the OS sandbox, sets up enabled providers, starts a supported agent and stays alive for the session. Its sidecar evaluates the policy and writes the audit log.
-- `corral hook` is the fast client that Claude Code and Vibe invoke for tool calls, prompts and selected results. Vibe uses `--agent vibe` to select its payload and response format. It forwards tool calls, prompts, and selected results to the sidecar.
+- `corral hook` is the fast client that Claude Code and Vibe (`--agent vibe`) invoke for tool calls, prompts and selected results. It forwards them to the sidecar.
 - The pi policy extension and the opencode policy plugin send events to the sidecar directly.
 
 Session hooks under `providers.hooks` are different: they are operator-approved host
@@ -106,12 +106,10 @@ blocked path remains unavailable. Read
 [threat-model.md](references/explanation/threat-model.md) before advising on a security
 limit.
 
-`CORRAL_DISABLE_HOOKS` is only a deliberate opt-out for a bare, unsandboxed Claude Code
-session. It is ignored inside `corral run` and is never a fix for a policy denial.
-`CORRAL_PRESENCE_ACK` silences only Claude's bare-session warning. `net: open` is the only
+`CORRAL_DISABLE_HOOKS` is a deliberate opt-out for bare, unsandboxed Claude Code and Vibe
+sessions. It is ignored inside `corral run` and is never a fix for a policy denial.
+`CORRAL_PRESENCE_ACK` silences only the bare-session warning for Claude Code and Vibe. `net: open` is the only
 supported network mode; do not invent `net: none`.
-
-For Vibe's bare-session warning and opt-outs, see [the threat model](references/explanation/threat-model.md#the-presence-warning).
 
 ## Make config changes safely
 

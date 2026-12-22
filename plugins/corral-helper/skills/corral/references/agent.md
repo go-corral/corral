@@ -94,7 +94,7 @@ corral run vibe -- --help
 
 `corral run opencode` adds `--standalone` and rejects `--server`, `--no-standalone`, `--standalone=<value>`, and `--standalone false`. For opencode commands that reject `--standalone`, such as `serve` and `upgrade`, tell the user to run them on the host without corral.
 
-`corral run vibe` rejects `--agent-socket` before the first `--` because it can run tools outside the sandbox.
+`corral run vibe` rejects `--agent-socket` because it can run tools outside the sandbox.
 
 Use `corral run --dry-run -- <args>` to inspect the sandbox command. A dry run does not
 run session hooks or create temporary credentials, so those results appear only during a

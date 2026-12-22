@@ -37,7 +37,7 @@ Launches `claude` (the default), `pi`, `opencode`, or `vibe` inside the sandbox.
 corral sync [agent] [flags]
 ```
 
-Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions. For `vibe`, it registers four policy hooks. The `--settings` default is `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json` for Claude Code, and `$VIBE_HOME` or `~/.vibe/hooks.toml` for Vibe.
+Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions. The `--settings` default is `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json` for Claude Code, and `$VIBE_HOME/hooks.toml` or `~/.vibe/hooks.toml` for Vibe.
 
 Sync compares the current files before writing, so running it when everything is current
 changes nothing. `--remove` removes only what corral installed; a later plain
@@ -128,7 +128,7 @@ needs attention ─────────────────────�
 - **pi presence warning:** the `presence backstop` check reports a missing or outdated
   extension. Run `corral sync pi`.
 - **opencode:** the `policy plugin` check reports the embedded plugin. The `presence backstop` check reports a missing or outdated plugin file. Run `corral sync opencode`.
-- **Vibe hooks:** a healthy check reports `registered for this binary`. Missing, stale, invalid, or replaced registrations name the file and fix. This includes managed `hooks.toml`, managed `hooks.d/*.toml`, and the project's `.vibe/hooks.toml`. Run `corral sync vibe`; launch continues after a warning.
+- **Vibe hooks:** a healthy check reports `registered for this binary`. `corral sync vibe` repairs missing and stale hooks. A replaced hook must be renamed or removed in the named file. Invalid registrations also name the file and fix. This includes managed `hooks.toml`, managed `hooks.d/*.toml`, and the project's `.vibe/hooks.toml`. An interactive launch asks for confirmation after a warning.
 - **Providers:** an unavailable provider fails when the config requires it and warns
   when it is optional. With an invalid config, `doctor` does not check providers.
 - **Update check:** `update.checkOnStart: false` warns with the date of the last check.
@@ -275,7 +275,7 @@ sessions, each agent's corral files, the cache, repository approval records, and
 logs. The binary, global config, and helper plugin are not deleted; the report gives the
 command for removing each one by hand.
 
-The report has three sections: `enforcement`, `state` (removed by `--apply`), and `kept`. For Vibe, `--apply` removes only the marked block and keeps other hooks.
+The report has three sections: `enforcement`, `state` (removed by `--apply`), and `kept`.
 `●` marks an item that is present and `○` an item that is not. With `--apply`, each step
 prints its own section and marks each deletion `✓ deleted <path>` or
 `✗ cannot delete <path>`. The command ends with `✓ done` or
