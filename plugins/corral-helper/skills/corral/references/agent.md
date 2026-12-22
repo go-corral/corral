@@ -28,13 +28,13 @@ Use these commands for setup:
 
 ```sh
 corral doctor
-corral sync <agent> # choose between claude, pi and opencode
+corral sync <agent> # choose between claude, pi, opencode and vibe
 corral doctor
 corral validate
-corral run <agent> -- <claude args>
+corral run <agent> -- <agent args>
 ```
 
-The second `doctor` confirms the Claude Code hooks, the pi presence-warning extension, or the opencode presence-warning plugin. `validate` summarizes selected effective policy before launch. Read the **warnings** section first, then check the approval state in the `sources` row and the grants under **path grants**. Only tree rows with an `rw` or `ro` access token are grants; terminal output also renders them bold. Other tree branches only group paths. `--list` shows blocked paths. Repository config, session-hook executable, or kubeconfig approval requires an interactive terminal; do not substitute `--yes` for that review.
+The second `doctor` confirms the Claude Code hooks, the pi presence-warning extension, the opencode presence-warning plugin, or the Vibe hooks in `hooks.toml`. `validate` summarizes selected effective policy before launch. Read the **warnings** section first, then check the approval state in the `sources` row and the grants under **path grants**. Only tree rows with an `rw` or `ro` access token are grants; terminal output also renders them bold. Other tree branches only group paths. `--list` shows blocked paths. Repository config, session-hook executable, or kubeconfig approval requires an interactive terminal; do not substitute `--yes` for that review.
 
 If a step fails, use its output rather than restarting the sequence blindly. Common next
 references are [troubleshooting.md](how-to/troubleshooting.md) for readiness or policy
@@ -49,9 +49,10 @@ Ask which shell startup file the user uses, inspect it for an existing alias, an
 alias claude='corral run --'
 alias pi='corral run pi --'
 alias opencode='corral run opencode --'
+alias vibe='corral run vibe --'
 ```
 
-Add only the alias for the selected agent. Explain that `command claude`, `command pi`, or `command opencode` bypasses an alias and starts a bare process. The synchronized presence warning is advisory; a bare pi or opencode process has no corral policy enforcement, while a bare Claude process retains only its registered hooks and has no filesystem sandbox.
+Add only the alias for the selected agent. Explain that `command claude`, `command pi`, `command opencode`, or `command vibe` bypasses an alias and starts a bare process. The pi and opencode synchronized presence warnings are advisory; a bare pi or opencode process has no corral policy enforcement. A bare Claude or Vibe process retains only its registered hooks and has no filesystem sandbox.
 
 If the current session cannot write the host shell file, give the user the exact line and
 target file instead of claiming it was installed. A sync, alias, or config edit affects a
@@ -88,9 +89,12 @@ Agent arguments go after `--`:
 corral run -- --model opus
 corral run pi -- --help
 corral run opencode -- run hello
+corral run vibe -- --help
 ```
 
 `corral run opencode` adds `--standalone` and rejects `--server`, `--no-standalone`, `--standalone=<value>`, and `--standalone false`. For opencode commands that reject `--standalone`, such as `serve` and `upgrade`, tell the user to run them on the host without corral.
+
+`corral run vibe` rejects `--agent-socket` before the first `--` because it can run tools outside the sandbox.
 
 Use `corral run --dry-run -- <args>` to inspect the sandbox command. A dry run does not
 run session hooks or create temporary credentials, so those results appear only during a
