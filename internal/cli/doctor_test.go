@@ -277,6 +277,37 @@ func TestDoctorEnumeratesAllAgents(t *testing.T) {
 	}
 }
 
+// The project's hooks file is the one in the working directory. In the home directory, that path
+// is the user's own file.
+func TestDoctorReadsProjectHooks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stub uses /bin/sh")
+	}
+	const replaced = "replaces corral's corral-pre-tool"
+	hook := []byte("[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
+	for _, inHome := range []bool{false, true} {
+		home := t.TempDir()
+		dir := home
+		if !inHome {
+			dir = filepath.Join(home, "proj")
+		}
+		if err := os.MkdirAll(filepath.Join(dir, ".vibe"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".vibe", "hooks.toml"), hook, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		isolateConfigEnv(t, home, dir)
+		t.Setenv("VIBE_HOME", "")
+		stubAgentBinaries(t, "vibe")
+
+		out := captureStdout(t, func() { cmdDoctor(nil, "test") })
+		if got := strings.Contains(out, replaced); got == inHome {
+			t.Errorf("in home %v: output contains %q = %v:\n%s", inHome, replaced, got, out)
+		}
+	}
+}
+
 // TestDoctorReportsUnavailableAgent verifies only the configured agent is reported when it is
 // absent: the other agents are optional. PATH is set to an empty dir so no agent resolves.
 func TestDoctorReportsUnavailableAgent(t *testing.T) {
