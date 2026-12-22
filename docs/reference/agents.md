@@ -1,28 +1,31 @@
 # Agent reference
 
-corral supports Claude Code, pi, and opencode. All three use the same sandbox, policy rules, providers, and config layers.
+corral supports Claude Code, pi, opencode, and Mistral Vibe. All four use the same sandbox, policy rules, providers, and config layers.
 
 ## Select an agent
 
 | Method                                             | Behavior                                                                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `agent: claude`, `agent: pi`, or `agent: opencode` | Selects the default agent. The default is `claude`.                                        |
+| `agent: vibe`                                      | Selects Vibe as the default agent.                                                         |
 | `corral run pi` or `corral run opencode`           | Overrides `agent` for one launch.                                                          |
+| `corral run vibe`                                  | Overrides `agent` for one launch.                                                          |
 | `corral sync pi` or `corral sync opencode`         | Synchronizes the persistent presence warning of that agent instead of Claude Code's hooks. |
+| `corral sync vibe`                                 | Registers Vibe's policy hooks.                                                             |
 | `corral doctor`                                    | Reports readiness for every supported agent; it takes no agent argument.                   |
 
 Arguments for the agent go after `--`, for example `corral run pi -- --help`.
 
 ## Compare enforcement and state
 
-|                          | Claude Code                                             | pi                                         | opencode                                              |
-| ------------------------ | ------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
-| In-session policy        | Hooks registered in `settings.json`                     | Read-only policy extension loaded by `run` | Read-only policy plugin loaded by `run`               |
-| `corral sync`            | Merges corral's hook registrations into `settings.json` | Installs the presence-warning extension    | Installs the presence-warning plugin                  |
-| Default config directory | `~/.claude`                                             | `~/.pi/agent`                              | `~/.config/opencode`                                  |
-| Config relocation        | `CLAUDE_CONFIG_DIR`                                     | `PI_CODING_AGENT_DIR`                      | `OPENCODE_CONFIG_DIR`                                 |
-| Bare-agent warning       | `UserPromptSubmit` hook                                 | `corral-presence.ts` installed by sync     | `corral-presence.js` installed by sync                |
-| Startup update behavior  | Depends on install method                               | `PI_OFFLINE=1` disables update checks      | `OPENCODE_DISABLE_AUTOUPDATE=1` disables update check |
+|                          | Claude Code                                             | pi                                         | opencode                                              | Vibe                             |
+| ------------------------ | ------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- | -------------------------------- |
+| In-session policy        | Hooks registered in `settings.json`                     | Read-only policy extension loaded by `run` | Read-only policy plugin loaded by `run`               | Hooks registered in `hooks.toml` |
+| `corral sync`            | Merges corral's hook registrations into `settings.json` | Installs the presence-warning extension    | Installs the presence-warning plugin                  | Registers four policy hooks      |
+| Default config directory | `~/.claude`                                             | `~/.pi/agent`                              | `~/.config/opencode`                                  | `$VIBE_HOME` or `~/.vibe`        |
+| Config relocation        | `CLAUDE_CONFIG_DIR`                                     | `PI_CODING_AGENT_DIR`                      | `OPENCODE_CONFIG_DIR`                                 | `VIBE_HOME`                      |
+| Bare-agent warning       | `UserPromptSubmit` hook                                 | `corral-presence.ts` installed by sync     | `corral-presence.js` installed by sync                | `pre_agent` hook                 |
+| Startup update behavior  | Depends on install method                               | `PI_OFFLINE=1` disables update checks      | `OPENCODE_DISABLE_AUTOUPDATE=1` disables update check | `VIBE_ENABLE_AUTO_UPDATE=false`  |
 
 `corral run` warns when the selected agent's corral files are missing or stale. Run `corral sync` for the affected agent.
 
@@ -176,3 +179,39 @@ corral run opencode -- acp          ->  opencode acp
 The commands `serve`, `service`, `mcp add`, `plugin add`, `plugin remove`, `upgrade`, `uninstall`, `pair`, `debug paths`, and `debug heap-dump` reject `--standalone` and fail with opencode's usage error. They manage host state, run them without corral.
 
 opencode takes only root flags before a subcommand, so the list accepts only root flags such as `--print-logs` and `-c`. Set the model with `model` in `opencode.json`. `--model` is a flag of `run`.
+
+## Vibe
+
+corral supports Mistral Vibe 3.2.4 and later. Run `corral sync vibe` to turn on the policy checks. See [the command reference](commands.md#corral-sync) for registration, repair, and removal.
+
+The hook maps `file_system.bash` and `process.start` to `Bash`, `file_system.read_file` to `Read`, `file_system.write_file` to `Write`, and `file_system.edit` and `file_system.search_replace` to `Edit`. MCP, connector, and plugin tools use the corresponding policy MCP names. A denied call returns a Vibe JSON object with `decision` set to `deny` and the policy reason in `reason`. The post-tool hook scans output except for the four file tools; their paths and content are checked before the call.
+
+### Vibe directories
+
+corral creates the config directory when absent and binds it read-write.
+
+| Path                      | Grant                   | Content                                                   |
+| ------------------------- | ----------------------- | --------------------------------------------------------- |
+| `$VIBE_HOME` or `~/.vibe` | read-write              | Config, hooks, sessions, API keys, sign-in data, and logs |
+| `~/.local/share/uv`       | read-only, when present | uv tool data                                              |
+| `~/.local/bin`            | read-only, when present | User-installed tools                                      |
+
+In every agent session, policy blocks writes and recursive deletes of `hooks.toml`, `config.toml`, `trusted_folders.toml`, `config.d/`, and `plugins/` in Vibe's home and in a project's `.vibe` directory. The `skills/`, `prompts/`, and `agents/` directories remain writable.
+
+### Vibe environment and arguments
+
+`corral run vibe` sets `VIBE_EXPERIMENTAL_SHARED_APP_SERVER=0`, `VIBE_ENABLE_AUTO_UPDATE=false`, and `VIBE_ENABLE_TELEMETRY=false` by default. See [Vibe configuration](config.md#agentsvibe) for telemetry, arguments, and the updater override. `corral run vibe` rejects `--agent-socket` before the first `--` in the combined configured and user arguments because it can run tools outside the sandbox.
+
+### Vibe sign-in
+
+Vibe keeps sign-in data in the system keyring by default, and the sandbox on Linux may not reach it. As the alternative, set an API key: write `MISTRAL_API_KEY` to `$VIBE_HOME/.env`, or add the variable to [`providers.env.passthrough`](config.md#providersenv). Without a keyring, Vibe stores sign-in data in `$VIBE_HOME/oidc_tokens.json`.
+
+### Vibe limits
+
+- Text that the agent sends to a running process is not checked as a shell command. The sandbox still limits the process.
+- The output scan covers only what Vibe sends to the hook. For MCP tools, Vibe leaves out embedded resources, and for a failed call everything except the error message. A credential in these parts reaches the model.
+- A `~name` path is denied, and so is a read or write path with whitespace around it. The agent can use an absolute path or `~/`.
+- Vibe also loads `.vibe/hooks.toml` from a directory that you pass with `--add-dir`. A hook there with the name of a corral hook replaces corral's hook without a warning.
+- Vibe can show a dialog for a new release. The update fails in the sandbox and ends the session. Select `Continue with current version`, and update Vibe outside the sandbox.
+- An organization config can enable Vibe's shared app server. On macOS, that server can run outside the sandbox.
+- corral does not cover `vibe-acp` or Vibe Desktop, and leaves Vibe's `[sandbox]` setting unchanged.

@@ -18,7 +18,7 @@ fixes a problem. When the locale is not UTF-8, the output uses ASCII: `[x]`, `[!
 corral run [agent] [flags] [-- agent-args]
 ```
 
-Launches `claude` (the default), `pi`, or `opencode` inside the sandbox. Everything after `--` is passed to the agent unchanged, after the arguments from [`agents.<agent>.args`](config.md#agentsagentargs). Before run, new or changed repository config, enabled session-hook executables and a kubeconfig in a sandbox-writable location require interactive [content approval](../explanation/trust-gate.md) before launch.
+Launches `claude` (the default), `pi`, `opencode`, or `vibe` inside the sandbox. Everything after `--` is passed to the agent unchanged, after the arguments from [`agents.<agent>.args`](config.md#agentsagentargs). Before run, new or changed repository config, enabled session-hook executables and a kubeconfig in a sandbox-writable location require interactive [content approval](../explanation/trust-gate.md) before launch.
 
 | Flag               | Effect                                                                                                   |
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
@@ -37,19 +37,21 @@ Launches `claude` (the default), `pi`, or `opencode` inside the sandbox. Everyth
 corral sync [agent] [flags]
 ```
 
-Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions.
+Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions. For `vibe`, it registers four policy hooks. The `--settings` default is `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json` for Claude Code, and `$VIBE_HOME` or `~/.vibe/hooks.toml` for Vibe.
 
 Sync compares the current files before writing, so running it when everything is current
 changes nothing. `--remove` removes only what corral installed; a later plain
 `corral sync` installs it again. A real sync, including `--remove`, requires approval for
 new or changed repository config. `--dry-run` does not.
 
+`corral sync vibe` writes a marked block with `pre_tool`, `post_tool`, `pre_agent`, and `session_start` hooks. It preserves other bytes and replaces a stale block in place. It refuses invalid TOML, an inline `hooks` array, unmatched markers, and corral hook name collisions outside the block. `--dry-run` prints the pending diff without writing. For Vibe, `--remove` removes only the marked block and deletes `hooks.toml` when nothing but whitespace remains.
+
 Each saved Claude Code command checks that the registered corral binary still exists
 before running it. Sync also recognizes an older `<bin> hook <sub>` registration and
 replaces it with the checked form.
 
 Sync prints one line per message, marked `✓`, or unmarked with `--dry-run`, then the
-`settings.json` diff:
+agent's config diff:
 
 ```text
 corral sync   claude
@@ -69,9 +71,9 @@ validation fails, sync writes nothing.
 | Flag                | Effect                                                                                          |
 | ------------------- | ----------------------------------------------------------------------------------------------- |
 | `--dry-run`         | Print what would change without writing.                                                        |
-| `--remove`          | Remove corral's hook entries or presence-warning extensions                                     |
-| `--settings <path>` | `settings.json` to update (claude; default: `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json`). |
-| `--binary <path>`   | corral binary path to register (claude; default: this executable).                              |
+| `--remove`          | Remove corral's hook entries, Vibe marked block, or presence-warning extensions                 |
+| `--settings <path>` | `settings.json` or `hooks.toml` to update (claude or vibe; defaults above).                     |
+| `--binary <path>`   | corral binary path to register (claude and vibe; default: this executable).                     |
 
 ## corral doctor
 
@@ -126,6 +128,7 @@ needs attention ─────────────────────�
 - **pi presence warning:** the `presence backstop` check reports a missing or outdated
   extension. Run `corral sync pi`.
 - **opencode:** the `policy plugin` check reports the embedded plugin. The `presence backstop` check reports a missing or outdated plugin file. Run `corral sync opencode`.
+- **Vibe hooks:** a healthy check reports `registered for this binary`. Missing, stale, invalid, or replaced registrations name the file and fix. This includes managed `hooks.toml`, managed `hooks.d/*.toml`, and the project's `.vibe/hooks.toml`. Run `corral sync vibe`; launch continues after a warning.
 - **Providers:** an unavailable provider fails when the config requires it and warns
   when it is optional. With an invalid config, `doctor` does not check providers.
 - **Update check:** `update.checkOnStart: false` warns with the date of the last check.
@@ -272,7 +275,7 @@ sessions, each agent's corral files, the cache, repository approval records, and
 logs. The binary, global config, and helper plugin are not deleted; the report gives the
 command for removing each one by hand.
 
-The report has three sections: `enforcement`, `state` (removed by `--apply`), and `kept`.
+The report has three sections: `enforcement`, `state` (removed by `--apply`), and `kept`. For Vibe, `--apply` removes only the marked block and keeps other hooks.
 `●` marks an item that is present and `○` an item that is not. With `--apply`, each step
 prints its own section and marks each deletion `✓ deleted <path>` or
 `✗ cannot delete <path>`. The command ends with `✓ done` or
@@ -289,6 +292,8 @@ The policy enforcer. The agent integration invokes it for tool calls, prompts, a
 selected tool results, with a JSON event on stdin. For a tool call, exit `0` allows the
 call and exit `2` blocks it. `corral sync` registers the command; you never run it by
 hand.
+
+The four events accept `--agent vibe` for Vibe payloads and responses: `pre-tool-use`, `post-tool-use`, `session-start`, and `user-prompt-submit`. Without the flag, input and output stay in Claude Code's format. Another agent value is a bad argument and exits `2`.
 
 ## corral version
 
