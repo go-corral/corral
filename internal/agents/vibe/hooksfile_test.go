@@ -86,6 +86,15 @@ func TestRenderHooks(t *testing.T) {
 	}
 }
 
+func TestCheckHooksCRLF(t *testing.T) {
+	block := testRenderedHooks(t, testHooksBinary)
+	crlf := bytes.ReplaceAll(block, []byte("\n"), []byte("\r\n"))
+	state, err := checkHooks(crlf, block)
+	if err != nil || state != hookStateCurrent {
+		t.Fatalf("CRLF state = %q, err = %v", state, err)
+	}
+}
+
 func TestAddRemoveRoundTrip(t *testing.T) {
 	block := testRenderedHooks(t, testHooksBinary)
 	tests := []struct {

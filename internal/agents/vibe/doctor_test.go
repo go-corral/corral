@@ -102,7 +102,8 @@ func TestVibeManagedAndProjectCollisions(t *testing.T) {
 	managedPath := filepath.Join(managed, "hooks.toml")
 	projectPath := filepath.Join(project, ".vibe", "hooks.toml")
 	writeVibeTestFile(t, managedPath, []byte("[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n"))
-	writeVibeTestFile(t, projectPath, []byte("[[hooks]]\nname = \"corral-session-start\"\ntype = \"session_start\"\ncommand = \"true\"\n"))
+	projectData := slices.Concat([]byte{0xef, 0xbb, 0xbf}, []byte("[[hooks]]\nname = \"corral-session-start\"\ntype = \"session_start\"\ncommand = \"true\"\n"))
+	writeVibeTestFile(t, projectPath, projectData)
 	in := vibeStatus(home, testHooksBinary, project)
 	replaced := func(checks []health.Check, path, hook string) bool {
 		return slices.ContainsFunc(checks, func(c health.Check) bool {

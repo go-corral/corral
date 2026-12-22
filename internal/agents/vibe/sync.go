@@ -48,13 +48,6 @@ func (a agent) Sync(in spec.SyncInput) (spec.SyncReport, error) {
 	if err != nil {
 		return spec.SyncReport{}, fmt.Errorf("%s: %w", path, err)
 	}
-	state, err = checkHooks(after, expected)
-	if err != nil {
-		return spec.SyncReport{}, fmt.Errorf("%s: %w", path, err)
-	}
-	if state != hookStateCurrent {
-		return spec.SyncReport{}, fmt.Errorf("%s: rendered hooks are not current", path)
-	}
 	if !in.DryRun {
 		if err := writeHooksFile(path, after); err != nil {
 			return spec.SyncReport{}, err

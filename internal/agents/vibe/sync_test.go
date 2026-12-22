@@ -77,6 +77,57 @@ func TestVibeSyncFreshRegistrationAndCurrent(t *testing.T) {
 	}
 }
 
+func TestVibeSyncPreservesBOM(t *testing.T) {
+	bom := []byte{0xef, 0xbb, 0xbf}
+	t.Run("user content", func(t *testing.T) {
+		home := t.TempDir()
+		path := filepath.Join(home, ".vibe", "hooks.toml")
+		original := slices.Concat(bom, []byte("[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n"))
+		writeVibeTestFile(t, path, original)
+		a := agent{}
+		if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
+			t.Fatal(err)
+		}
+		if got := readVibeTestFile(t, path); !bytes.HasPrefix(got, bom) {
+			t.Fatal("sync removed the byte order mark")
+		}
+		if _, err := a.Sync(spec.SyncInput{Home: home, Host: map[string]string{}, Remove: true}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readVibeTestFile(t, path); !bytes.Equal(got, original) {
+			t.Fatalf("removed bytes = %q, want %q", got, original)
+		}
+	})
+
+	t.Run("marked block", func(t *testing.T) {
+		home := t.TempDir()
+		path := filepath.Join(home, ".vibe", "hooks.toml")
+		block := testRenderedHooks(t, testHooksBinary)
+		writeVibeTestFile(t, path, slices.Concat(bom, block))
+		if state, err := checkHooks(readVibeTestFile(t, path), block); err != nil || state != hookStateCurrent {
+			t.Fatalf("BOM block state = %q, err = %v", state, err)
+		}
+		if _, err := (agent{}).Sync(spec.SyncInput{Home: home, Host: map[string]string{}, Remove: true}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readVibeTestFile(t, path); !bytes.Equal(got, bom) {
+			t.Fatalf("removed bytes = %q, want the BOM", got)
+		}
+	})
+}
+
+func TestVibeSyncAcceptsCRLF(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, ".vibe", "hooks.toml")
+	block := testRenderedHooks(t, testHooksBinary)
+	crlf := bytes.ReplaceAll(block, []byte("\n"), []byte("\r\n"))
+	writeVibeTestFile(t, path, crlf)
+	report, err := (agent{}).Sync(vibeSyncInput(home, testHooksBinary))
+	if err != nil || report.Changed || !bytes.Equal(readVibeTestFile(t, path), crlf) {
+		t.Fatalf("CRLF sync = %+v, err = %v", report, err)
+	}
+}
+
 func TestVibeSyncPreservesUserBytes(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, ".vibe", "hooks.toml")
