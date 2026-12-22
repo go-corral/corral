@@ -4,15 +4,13 @@ corral supports Claude Code, pi, opencode, and Mistral Vibe. All four use the sa
 
 ## Select an agent
 
-| Method                                             | Behavior                                                                                   |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `agent: claude`, `agent: pi`, or `agent: opencode` | Selects the default agent. The default is `claude`.                                        |
-| `agent: vibe`                                      | Selects Vibe as the default agent.                                                         |
-| `corral run pi` or `corral run opencode`           | Overrides `agent` for one launch.                                                          |
-| `corral run vibe`                                  | Overrides `agent` for one launch.                                                          |
-| `corral sync pi` or `corral sync opencode`         | Synchronizes the persistent presence warning of that agent instead of Claude Code's hooks. |
-| `corral sync vibe`                                 | Registers Vibe's policy hooks.                                                             |
-| `corral doctor`                                    | Reports readiness for every supported agent; it takes no agent argument.                   |
+| Method                                                            | Behavior                                                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `agent: claude`, `agent: pi`, `agent: opencode`, or `agent: vibe` | Selects the default agent. The default is `claude`.                                        |
+| `corral run pi`, `corral run opencode`, or `corral run vibe`      | Overrides `agent` for one launch.                                                          |
+| `corral sync pi` or `corral sync opencode`                        | Synchronizes the persistent presence warning of that agent instead of Claude Code's hooks. |
+| `corral sync vibe`                                                | Registers Vibe's policy hooks.                                                             |
+| `corral doctor`                                                   | Reports readiness for every supported agent; it takes no agent argument.                   |
 
 Arguments for the agent go after `--`, for example `corral run pi -- --help`.
 
@@ -211,7 +209,7 @@ Vibe keeps sign-in data in the system keyring by default, and the sandbox on Lin
 - Text that the agent sends to a running process is not checked as a shell command. The sandbox still limits the process.
 - The output scan covers only what Vibe sends to the hook. For MCP tools, Vibe leaves out embedded resources, and for a failed call everything except the error message. A credential in these parts reaches the model.
 - A `~name` path is denied, and so is a read or write path with whitespace around it. The agent can use an absolute path or `~/`.
-- Vibe also loads `.vibe/hooks.toml` from a directory that you pass with `--add-dir`. A hook there with the name of a corral hook replaces corral's hook without a warning.
+- Vibe also loads `.vibe/hooks.toml` from a directory that you pass with `--add-dir` or `--workdir`. A hook there with the name of a corral hook replaces corral's hook, and corral does not warn about it.
 - Vibe can show a dialog for a new release. The update fails in the sandbox and ends the session. Select `Continue with current version`, and update Vibe outside the sandbox.
 - An organization config can enable Vibe's shared app server. On macOS, that server can run outside the sandbox.
 - corral does not cover `vibe-acp` or Vibe Desktop, and leaves Vibe's `[sandbox]` setting unchanged.

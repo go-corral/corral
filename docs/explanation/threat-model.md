@@ -53,8 +53,6 @@ The `corral hook` policy path returns only allow or block for a tool call. Malfo
 
 The opencode and pi policy extensions send their events to the sidecar directly. A failed tool call or user command check blocks with `cannot evaluate policy` and the cause. A failed tool result check withholds the output. A failed prompt scan holds the prompt back and shows `cannot evaluate policy` with the cause. A failed session start request leaves the sandbox note out.
 
-A failed Vibe tool check blocks the call, and a failed Vibe output scan withholds the output.
-
 A post-tool response requires different mechanics because blocking after execution cannot remove data already returned by the tool. If response parsing or scanning fails, corral replaces the response with a withheld marker. It does not pass the original response through.
 
 Setting `CORRAL_DISABLE_HOOKS=1` disables the hooks and only works outside of the sandbox.

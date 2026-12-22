@@ -107,7 +107,7 @@ A plain `vibe` launch blocks the first user prompt with this warning. Resubmit t
 
 ## `<path> replaces corral's <hook>`
 
-See [corral sync](../reference/commands.md#corral-sync) for missing, stale, or invalid hooks. Rename or remove a replaced hook in the file named by `corral doctor`; managed `hooks.d/*.toml` files are included. Launch shows the same warning and continues.
+Rename or remove a replaced hook in the file named by `corral doctor`; managed `hooks.d/*.toml` files are included. Launch asks for confirmation after the warning when it is interactive.
 
 ## Hooks do not seem to run
 

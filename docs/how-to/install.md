@@ -38,4 +38,4 @@ To see what the sandbox will enforce before launching, run `corral validate`.
 
 To upgrade later: [upgrade corral](upgrade.md).
 
-For Vibe, see [the Vibe reference](../reference/agents.md#vibe) for the sync step and sign-in.
+For Vibe, see [the Vibe reference](../reference/agents.md#vibe) for sign-in.
