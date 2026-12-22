@@ -118,6 +118,24 @@ func TestVibeManagedAndProjectCollisions(t *testing.T) {
 	}
 }
 
+func TestVibeManagedDropInCollisions(t *testing.T) {
+	home, managed := t.TempDir(), t.TempDir()
+	a := agent{managedDir: managed}
+	if _, err := a.Sync(vibeSyncInput(home, testHooksBinary)); err != nil {
+		t.Fatal(err)
+	}
+	hook := []byte("[[hooks]]\nname = \"corral-post-tool\"\ntype = \"post_tool\"\ncommand = \"true\"\n")
+	dropIn := filepath.Join(managed, "hooks.d", "10-org.toml")
+	writeVibeTestFile(t, dropIn, hook)
+	writeVibeTestFile(t, filepath.Join(managed, "hooks.d", "ignored.conf"), hook)
+	in := vibeStatus(home, testHooksBinary, "")
+	for name, checks := range map[string][]health.Check{"doctor": a.Doctor(in)[1:], "launch": a.LaunchWarnings(in)} {
+		if len(checks) != 1 || checks[0].Reason != dropIn+" replaces corral's corral-post-tool" {
+			t.Errorf("%s must report only the drop-in: %+v", name, checks)
+		}
+	}
+}
+
 func TestVibeLaunchIgnoresUnreadableOtherFiles(t *testing.T) {
 	home, managed, project := t.TempDir(), t.TempDir(), t.TempDir()
 	a := agent{managedDir: managed}

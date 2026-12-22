@@ -95,18 +95,23 @@ func registrationState(data []byte, self string) (hookState, error) {
 	return hookStateCurrent, nil
 }
 
-func (a agent) managedHooksPath() string {
-	if a.managedDir != "" {
-		return filepath.Join(a.managedDir, "hooks.toml")
+// managedHookFiles lists the files that Vibe reads from its managed directory.
+func (a agent) managedHookFiles() []string {
+	dir := a.managedDir
+	switch {
+	case dir != "":
+	case runtime.GOOS == "darwin":
+		dir = "/Library/Application Support/MistralVibe"
+	default:
+		dir = "/etc/mistral-vibe"
 	}
-	if runtime.GOOS == "darwin" {
-		return "/Library/Application Support/MistralVibe/hooks.toml"
-	}
-	return "/etc/mistral-vibe/hooks.toml"
+	// Glob fails only on a bad pattern.
+	dropIns, _ := filepath.Glob(filepath.Join(dir, "hooks.d", "*.toml"))
+	return append([]string{filepath.Join(dir, "hooks.toml")}, dropIns...)
 }
 
 func (a agent) otherHookChecks(in spec.StatusInput, launch bool) []health.Check {
-	paths := []string{a.managedHooksPath()}
+	paths := a.managedHookFiles()
 	if in.WorkDir != "" {
 		paths = append(paths, filepath.Join(in.WorkDir, ".vibe", "hooks.toml"))
 	}
