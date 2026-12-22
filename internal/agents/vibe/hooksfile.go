@@ -11,6 +11,7 @@ const (
 	hooksBeginMarker  = "# corral:begin"
 	hooksEndMarker    = "# corral:end"
 	hookBinaryMessage = "corral: policy hook binary missing inside the sandbox - refusing (reinstall corral, then run 'corral sync vibe')"
+	utf8BOM           = "\xef\xbb\xbf"
 )
 
 type hookState string
@@ -32,7 +33,7 @@ type hooksDocument struct {
 
 func locateHooksBlock(data []byte) (*hooksBlock, error) {
 	// Compiled here because each hook process loads this package. Group 1 is set for a begin marker.
-	markers := regexp.MustCompile(`(?m)^[ \t]*(?:(`+hooksBeginMarker+`)(?:[ \t\r].*)?|`+hooksEndMarker+`[ \t\r]*)$\n?`).FindAllSubmatchIndex(data, -1)
+	markers := regexp.MustCompile(`(?m)^(?:`+utf8BOM+`)?[ \t]*(?:(`+hooksBeginMarker+`)(?:[ \t\r].*)?|`+hooksEndMarker+`[ \t\r]*)$\n?`).FindAllSubmatchIndex(data, -1)
 	if len(markers) == 0 {
 		return nil, nil
 	}
@@ -40,7 +41,11 @@ func locateHooksBlock(data []byte) (*hooksBlock, error) {
 		bad := markers[min(1, len(markers)-1)]
 		return nil, fmt.Errorf("line %d: corral block must have one begin marker before one end marker", lineAt(data, bad[0]))
 	}
-	return &hooksBlock{start: markers[0][0], end: markers[1][1]}, nil
+	start := markers[0][0]
+	if bytes.HasPrefix(data[start:], []byte(utf8BOM)) {
+		start += len(utf8BOM)
+	}
+	return &hooksBlock{start: start, end: markers[1][1]}, nil
 }
 
 func lineAt(data []byte, offset int) int { return bytes.Count(data[:offset], []byte("\n")) + 1 }
@@ -102,7 +107,8 @@ func checkHooks(data, expected []byte) (hookState, error) {
 	if doc.block == nil {
 		return hookStateMissing, nil
 	}
-	if bytes.Equal(data[doc.block.start:doc.block.end], expected) {
+	actual := bytes.ReplaceAll(data[doc.block.start:doc.block.end], []byte("\r\n"), []byte("\n"))
+	if bytes.Equal(actual, expected) {
 		return hookStateCurrent, nil
 	}
 	return hookStateStale, nil

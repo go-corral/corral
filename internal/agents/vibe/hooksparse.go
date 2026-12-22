@@ -1,6 +1,7 @@
 package vibe
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,35 +13,29 @@ import (
 
 func parseHooks(data []byte) (*hooksDocument, error) {
 	block, markerErr := locateHooksBlock(data)
+	without := data
+	if block != nil {
+		without = slices.Concat(data[:block.start], data[block.end:])
+	}
+	outside, outsideErr := parseTOML(without)
+	if markerErr == nil && outsideErr == nil {
+		if err := checkHookForm(without); err != nil {
+			return nil, err
+		}
+	}
 	complete, completeErr := parseTOML(data)
 	if completeErr != nil {
-		if block != nil {
-			without := slices.Concat(data[:block.start], data[block.end:])
-			if _, err := parseTOML(without); err == nil {
-				if err := checkHookForm(without); err != nil {
-					return nil, err
-				}
-			}
-		}
 		return nil, hooksTOMLError(completeErr)
 	}
 	if markerErr != nil {
 		return nil, markerErr
 	}
 	if block == nil {
-		if err := checkHookForm(data); err != nil {
-			return nil, err
-		}
-		return &hooksDocument{outside: complete}, nil
+		return &hooksDocument{outside: outside}, nil
 	}
 	line := lineAt(data, block.start)
-	without := slices.Concat(data[:block.start], data[block.end:])
-	outside, err := parseTOML(without)
-	if err != nil {
-		return nil, fmt.Errorf("line %d: cannot remove the marked block safely: %w", line, err)
-	}
-	if err := checkHookForm(without); err != nil {
-		return nil, err
+	if outsideErr != nil {
+		return nil, fmt.Errorf("line %d: cannot remove the marked block safely: %w", line, outsideErr)
 	}
 	blockRoot, err := parseTOML(data[block.start:block.end])
 	if err != nil {
@@ -65,6 +60,7 @@ func parseHooks(data []byte) (*hooksDocument, error) {
 }
 
 func parseTOML(data []byte) (map[string]any, error) {
+	data = bytes.TrimPrefix(data, []byte(utf8BOM))
 	root := map[string]any{}
 	err := toml.Unmarshal(data, &root)
 	return root, err
