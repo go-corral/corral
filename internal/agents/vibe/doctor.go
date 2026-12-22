@@ -83,7 +83,10 @@ func (a agent) managedHookFiles() []string {
 func (a agent) otherHookChecks(in spec.StatusInput, launch bool) []health.Check {
 	paths := a.managedHookFiles()
 	if in.WorkDir != "" {
-		paths = append(paths, filepath.Join(in.WorkDir, ".vibe", "hooks.toml"))
+		project := filepath.Join(in.WorkDir, ".vibe", "hooks.toml")
+		if !sameFile(project, a.userHooksPath(in.Home, in.Host)) {
+			paths = append(paths, project)
+		}
 	}
 	var checks []health.Check
 	for _, path := range paths {
@@ -112,4 +115,12 @@ func (a agent) otherHookChecks(in spec.StatusInput, launch bool) []health.Check 
 		}
 	}
 	return checks
+}
+
+// sameFile reports whether the project file is the user's own file: in the home directory, or with
+// VIBE_HOME inside the project.
+func sameFile(a, b string) bool {
+	fa, errA := os.Stat(a)
+	fb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(fa, fb)
 }
