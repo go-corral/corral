@@ -216,7 +216,7 @@ settings ───────────────────────�
     agent view      off
     env             TERM COLORTERM NO_COLOR EDITOR VISUAL PAGER TMPDIR LANG
                     CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR
-                    PI_CODING_AGENT_SESSION_DIR OPENCODE_CONFIG_DIR
+                    PI_CODING_AGENT_SESSION_DIR OPENCODE_CONFIG_DIR VIBE_HOME
                     other host variables are dropped
     agent notes     none
   ● home            private $HOME (allowed paths symlinked in; tool caches & state isolated)
