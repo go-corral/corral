@@ -177,6 +177,33 @@ home is not being deleted between runs. Setting
 host home location instead, so writes to granted home paths are no longer isolated.
 The always-blocked directories remain masked.
 
+## A macOS tool fails under `/Library`
+
+On macOS the sandbox exposes only the parts of `/Library` that hold code. See the
+[macOS baseline](../reference/sandbox-permissions.md#macos--seatbelt) for the full list.
+If a tool fails with `Operation not permitted` on a path under `/Library`, grant that path:
+
+```yaml
+providers:
+  paths:
+    ro:
+      - "/Library/Application Support/<vendor>"
+```
+
+`providers.paths.ro: [/Library]` grants read access to all of `/Library`.
+
+## A macOS tool does not trust root certificates from the system keychain
+
+The sandbox denies access to the system keychain file. A tool that reads root certificates
+from that file itself, such as Node.js or Bun with `--use-system-ca`, does not see root CAs
+that an administrator installed there, and TLS verification fails. Export the root CA to a PEM file
+under a granted path and point the tool at it with `providers.env.set`:
+`NODE_EXTRA_CA_CERTS` for Node.js and Bun, or `SSL_CERT_FILE` for OpenSSL-based tools.
+`SSL_CERT_FILE` replaces the default bundle, so append the root CA to a copy of
+`/etc/ssl/cert.pem`. Alternatively, grant `/Library/Keychains/System.keychain` in
+`providers.paths.ro`; that file also exposes the names of system keychain entries, such
+as Wi-Fi networks.
+
 ## `providers.paths` resolves through an always-blocked path
 
 corral checks symlinked grants before mounting them. If the grant is a symlink pointing to an always-blocked directory, lies inside one or would otherwise expose an always-blocked directory, it's refused.

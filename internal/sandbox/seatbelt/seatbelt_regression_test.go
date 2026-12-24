@@ -760,12 +760,6 @@ func TestReadOnlyTargetsSkipsNonRecursiveNodes(t *testing.T) {
 	}
 }
 
-// The strict-containment check seatbelt uses for $HOME ancestor derivation
-// (pathutil.Under) is locked canonically by pathutil.TestUnder — including the seatbelt
-// /Users/u equal/under/sibling cases. The behavioral guarantee that only paths strictly
-// under $HOME become ancestors is covered by the homePaths assertion in
-// TestCompileMacOSBaselineBehavior and the golden SBPL profiles.
-
 func TestProfileMountUnderHomeMetadata(t *testing.T) {
 	home := "/Users/u"
 	mountPath := "/Users/u/work/ro"
