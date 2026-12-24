@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.27.0](https://github.com/go-corral/corral/compare/v0.26.0...v0.27.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sandbox:** a tool that reads a /Library path outside the granted paths fails with "Operation not permitted". Grant the path in providers.paths.ro, or add /Library there to restore the old access. Tools that read root CAs from the system keychain file, such as Node.js with --use-system-ca, no longer see admin-installed root CAs.
+
+### Features
+
+* **sandbox:** expose only the code under /Library on macOS ([#43](https://github.com/go-corral/corral/issues/43)) ([6d46fd0](https://github.com/go-corral/corral/commit/6d46fd081fa91ab5699b5106e08cdeb63a480fa0))
+
 ## [0.26.0](https://github.com/go-corral/corral/compare/v0.25.0...v0.26.0) (2026-11-15)
 
 
