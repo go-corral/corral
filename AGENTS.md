@@ -22,12 +22,11 @@
 - A comment is only necessary when it explains something that's not derivable from the code or adds additional context. If a reader could write it from the code alone, omit it.
 - Do not document what code does not do, just what it does.
 - No history, no cross-file promises.
-- After changing code, run `make fmt vet lint vale` and `make test`
+- After changing code, run `make fmt vet lint` and `make test`
 
 ## Documentation
 
 - Documents contain only actionable content. Superseded content is removed.
-- Run `make vale` to check docs after modifications.
 
 ## Sync the corral-helper plugin
 

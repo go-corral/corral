@@ -54,8 +54,6 @@ skill is therefore self-contained.
 - When behavior changes, review the canonical doc, `SKILL.md`, and `agent.md` for drift.
   When adding a user-facing doc, add an explicit reference symlink if the skill needs it
   and link it from `SKILL.md`.
-- Run `make vale`. Vale checks the canonical docs and the three hand-maintained plugin
-  files while skipping symlink duplicates.
 - Verify reference links with `find plugins/corral-helper/skills/corral/references -type l`
   and inspect each target. Preserve the `how-to/`, `reference/`, and `explanation/`
   hierarchy when adding one so links remain valid after installation. The repository

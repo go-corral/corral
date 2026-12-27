@@ -90,26 +90,6 @@ jobs:
         with:
           version: latest
 
-  vale:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: Vale
-        uses: errata-ai/vale-action@v3
-        with:
-          version: 3.21.0
-          reporter: github-check
-          filter_mode: nofilter
-          fail_on_error: true
-          # sync with scripts/lint-vale.sh
-          vale_flags: "--glob=!{.git/**,.gopath/**,.gocache/**,.vale/**,.claude/**,.skill-eval-workspace/**,scratchpad/**,bin/**,dist/**,vendor/**,node_modules/**,**/CHANGELOG.md,docs/reference/sandbox-permissions.md,plugins/corral-helper/skills/corral/references/*/*}"
-          files: .
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   govulncheck:
     runs-on: ubuntu-latest
     steps:

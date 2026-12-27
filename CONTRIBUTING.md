@@ -19,16 +19,10 @@ Unclear reports, duplicates, and issues that ignore this guide may be closed wit
 
 ## Before you submit a PR
 
-To run the prose lint (`make vale`) before each commit, install [pre-commit](https://pre-commit.com/) and enable the repository hooks:
-
-```sh
-pre-commit install
-```
-
 ### Checks that must pass
 
 ```sh
-make fmt vet lint vale
+make fmt vet lint
 make test
 ```
 

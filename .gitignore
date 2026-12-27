@@ -68,13 +68,6 @@ coverage.*
 
 *.swp
 
-# Vale packages are restored by `vale sync`; repository vocabulary and rules are tracked.
-/.vale/styles/*
-!/.vale/styles/config/
-!/.vale/styles/config/**
-!/.vale/styles/CorralComments/
-!/.vale/styles/CorralComments/**
-
 /.claude/
 /.pi/
 /scratchpad/

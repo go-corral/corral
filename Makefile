@@ -8,7 +8,6 @@ export GOTOOLCHAIN := local
 export CGO_ENABLED := 0
 
 GO       ?= go
-VALE     ?= vale
 BIN_DIR  := bin
 BIN      := $(BIN_DIR)/corral
 PKG      := ./...
@@ -22,7 +21,7 @@ LDFLAGS  := -s -w -X main.version=$(VERSION)
 
 SKILL_ZIP := $(BIN_DIR)/corral-skill.zip
 
-.PHONY: all build skill-zip test test-update lint vale vale-sync vet fmt tidy clean run help
+.PHONY: all build skill-zip test test-update lint vet fmt tidy clean run help
 
 all: build
 
@@ -51,13 +50,6 @@ lint: ## Run golangci-lint (skips only when not installed; fails on findings)
 	else \
 		echo "golangci-lint not installed; skipping"; \
 	fi
-
-vale-sync: ## Download the pinned Vale style packages
-	@command -v $(VALE) >/dev/null 2>&1 || { echo "vale not installed"; exit 1; }
-	$(VALE) sync
-
-vale: vale-sync ## Lint maintained prose and source comments
-	VALE=$(VALE) sh scripts/lint-vale.sh
 
 vet: ## go vet
 	$(GO) vet $(PKG)
