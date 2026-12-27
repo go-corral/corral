@@ -166,12 +166,12 @@ blocked     7 paths: 6 always blocked + 1 configured
 
 Sections follow:
 
-| Section         | Content                                                                                                                                                                                                                                                        |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `warnings`      | Advisory warnings about the config, and repository config, session-hook executables, or kubeconfigs that are not approved, changed since approval, or unreadable. Shown only when there are warnings.                                                          |
-| `blocked paths` | Each effective blocked path, marked `always blocked` or `configured`. Shown only with `--list`.                                                                                                                                                                |
-| `settings`      | Each loaded config file with its approval state, the private home, network, hostname, agent settings, environment passthrough names, session-hook executables, exemption rows for the credential checks that have skip roots, and one row per enabled provider with what it adds to the sandbox and its setup-error behavior. |
-| `path grants`   | The working directory and each extra grant in one tree, with its access (`rw` or `ro`) and the config that grants it.                                                                                                                                          |
+| Section         | Content                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `warnings`      | Advisory warnings about the config, session-hook executables or kubeconfigs that are not approved or unreadable. Shown only when there are warnings. |
+| `blocked paths` | Each effective blocked path, marked `always blocked` or `configured`. Shown only with `--list`.                                                      |
+| `settings`      | Each loaded config file with its approval state and all session related config attributes.                                                           |
+| `path grants`   | The working directory and each extra grant in one tree, with its access (`rw` or `ro`) and the config that grants it.                                |
 
 ```text
 path grants ──────────────────────────────────────────────────────
@@ -184,17 +184,6 @@ Only the rows with an access token are grants. The other tree entries only group
 A read-only grant under a read-write path stays writable, so it shows as `rw` with the
 source `providers.paths.ro (no effect)`. Run from `$HOME`, the project is a scratch
 directory, because `corral run` does not mount the home directory read-write.
-
-A check that has at least one skip root adds exemption rows to `settings`. The rows list the resolved skip roots and include patterns and name the config section. A check without a skip root prints no exemption row:
-
-```text
-settings ─────────────────────────────────────────────────────────
-    scan exempt     ~/src/app/testdata
-                    except ~/src/app/testdata/prod/**
-                    policy.secretScan: file content is not scanned
-    path exempt     ~/src/app
-                    policy.pathPattern: file names are not checked
-```
 
 You can run `validate` on unapproved repository config before deciding whether to approve the files.
 

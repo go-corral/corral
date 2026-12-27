@@ -646,46 +646,27 @@ grants:
 
 ### `policy`
 
-Tunes the hook-side policy engine. Two hook rules check credentials. The content scan (`secret-scan`) reads the bytes of a file that `Read` opens and the content that file tools write. The path check (`path-pattern`) looks at path names such as `*.pem`, `.env`, or a `.ssh` component; it applies to file tools, `Glob`, `Grep`, and the path words of a Bash command. A repository that holds test keys, certificates, and `.env` fixtures can exempt its own directories from each check. See [Work with test keys and fixtures](../how-to/crypto-dev.md).
+Configures the hook-side policy engine. Two hook rules check for credentials: the content scan (`secret-scan`) reads file contents, and the path check (`path-pattern`) looks at path names such as `*.pem` or `.env`. You can exempt paths from these checks, for example in a repository that holds test keys, certificates or `.env` fixtures.
 
-`policy.secretScan` and `policy.pathPattern` each take a `skipPaths` list of directory roots and an `includePaths` list of glob patterns. A path at or under a skip root of a check is exempt from that check, unless an include pattern of that check matches it. Include wins over skip, whatever the order of the entries. A pattern that matches a directory covers everything under it. An exemption removes only its own check.
+`policy.secretScan` and `policy.pathPattern` are configured the same way:
 
-The four lists resolve the same way:
+- **`skipPaths`**: directories the check leaves alone. A path at or under a skip directory is exempt from that check.
+- **`includePaths`**: glob patterns that re-include paths under a skip directory. Include wins over skip. Patterns match segment by segment: `*` and `?` within one segment, `**` across segments.
 
-- An entry is an absolute path, `~`, a path that starts with `~/`, or a relative path. A relative entry resolves against the directory of the config file that defines it, before the layers merge. This includes the entries of the `profiles` of that file. So `"."` in a repository's `.corral.yml` means the repository directory at any checkout location, and `testdata` means the directory next to the config file.
-- `~` and entries that start with `~/` expand to the home directory when corral loads config. Put `"~"` in quotes, because YAML reads an unquoted `~` as null. At launch that is the host home directory. With the home provider enabled, `$HOME` inside a session is the sandbox-private home, so a corral command there resolves `~` to the sandbox-private home.
-- A glob character in the directory that a relative or `~` entry resolves against, such as a directory named `app[1]`, matches only itself.
-- Config load fails on an empty entry, an entry that YAML does not read as a string, an invalid `~` prefix such as `~bob/keys`, or a malformed `includePaths` pattern. The error names the config key and the entry. Quote numeric entries such as `"2024"`.
+A relative entry resolves against the directory of the config file, so `testdata` in a repository's `.corral.yml` means the directory next to that file.
 
-An `includePaths` pattern matches segment by segment: `**` matches zero or more whole segments, and any other segment matches one segment with `*`, `?`, and `[...]`. A relative pattern starts at the directory of the config file, so `"*.pem"` matches key files next to that file and `"**/*.pem"` matches at any depth under it. A pattern has no effect outside the skip roots.
-
-The canonical form of a literal path decides the exemption. A literal path through a symlink inside an exempt tree is not exempt when it resolves outside the tree. A glob is decided by its fixed directory. The hook does not list its matches, so a glob can reach outside the tree through a symlink. A credential-shaped glob search, recursive `rm`, `find -delete`, or search path is denied when a re-included or blocked path is below its directory.
-
-For `Glob` and `Grep`, the last segment of each `pattern` or `glob` counts as a glob segment. The directory before the first glob segment decides the exemption. The same rule applies to values joined with `path`. The `path` value itself stays a directory.
-
-Some values are never exempt. See [Values that are never exempt](../how-to/crypto-dev.md#values-that-are-never-exempt).
-
-An exemption does not change these rules or scans:
-
-- the always-blocked paths and the `providers.block` entries. A skip root never exempts them from the path check;
-- AI-ignore rules;
-- the protection of corral's own files and the `/etc` write guard;
-- the Bash construct rules, such as pipe-to-shell;
-- the scans of tool output, prompts, and MCP arguments.
+Always-blocked paths, `providers.block` entries, AI-ignore rules, corral's own files, and the Bash construct rules stay in force, and tool output is still scanned. A deny message tells you which setting would fix it; some values, such as paths starting with `~` or containing `..`, are never exempt.
 
 #### `policy.secretScan`
 
-- **`entropyThreshold`** (float, default `0`): values greater than `0` enable the
-  high-entropy heuristic at that bits-per-byte threshold. A threshold around `4.0` to
-  `4.5` is typical for base64. `0` scans only known credential formats. Negative values
-  are rejected.
-- **`skipPaths`** (list of paths, default `[]`): directory roots that the content scan exempts. The scan does not read a file at or under a skip root, and a file-tool write to it is not denied by the content scan.
-- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip root for the content scan.
+- **`entropyThreshold`** (float, default `0`): values greater than `0` enable the high-entropy heuristic at that bits-per-byte threshold. A threshold around `4.0` to `4.5` is typical for base64. `0` scans only known credential formats. Negative values are rejected.
+- **`skipPaths`** (list of paths, default `[]`): directories the content scan exempts.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip directory for the content scan.
 
 #### `policy.pathPattern`
 
-- **`skipPaths`** (list of paths, default `[]`): directory roots that the path check exempts. The check does not deny a sensitive path name at or under a skip root.
-- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip root for the path check.
+- **`skipPaths`** (list of paths, default `[]`): directories the path check exempts.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip directory for the path check.
 
 #### `policy.audit`
 

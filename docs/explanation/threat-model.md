@@ -89,7 +89,7 @@ world-writable `chmod`, sensitive reads and redirects, and writes to protected c
 files. File-tool rules check paths, sensitive file names, and written content. Decisions
 are appended to the rotated JSON [audit log](../reference/audit-log.md).
 
-A repository config can exempt its own directories from the credential path check and the content scan with [`policy.pathPattern`](../reference/config.md#policypathpattern) and [`policy.secretScan`](../reference/config.md#policysecretscan). An exemption removes only its own check. In a Claude Code session without `corral run`, enforcement is best effort: the hook applies the exemptions of a repository config that you did not approve. The [config reference](../reference/config.md#policy) lists the protections that remain. See [Work with test keys and fixtures](../how-to/crypto-dev.md).
+A repository config can exclude directories using relative paths from the credential path check and the content scan with [`policy.pathPattern`](../reference/config.md#policypathpattern) and [`policy.secretScan`](../reference/config.md#policysecretscan).
 
 MCP tools pass through the same policy path. corral scans their arguments for
 credentials and checks recognized path arguments against always-blocked locations. A
@@ -104,7 +104,7 @@ partially redacted.
 A configured MCP server remains an explicit operator grant. Policy checks the
 arguments and responses of its calls, but does not decide whether the server's normal
 actions are appropriate.
-The agent cannot hand-edit a project `.mcp.json` registry to persist a new server. The
+The agent cannot edit a project `.mcp.json` registry to persist a new server. The
 deliberate `claude mcp add` command remains available.
 
 ### 6. The agent cannot edit corral's controls
