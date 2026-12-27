@@ -7,6 +7,7 @@ import "fmt"
 // BlockedPathRule handles always-blocked directories; this rule adds file and non-home cases.
 type PathPatternRule struct {
 	SelfProtect SelfProtect
+	Exemption   Exemption
 }
 
 func (r *PathPatternRule) Name() string { return "path-pattern" }
@@ -59,7 +60,9 @@ func (r *PathPatternRule) evalPaths(ev *HookEvent) (Decision, bool, error) {
 			return Decision{}, false, err
 		}
 		if reason, hit := classifySensitive(canon); hit {
-			return r.deny(fmt.Sprintf("%s is %s (resolved %q)", canon, reason, raw)), true, nil
+			if exempt, pattern := r.Exemption.checkFile(raw, canon, false); !exempt {
+				return r.deny(fmt.Sprintf("%s is %s%s (resolved %q)", canon, reason, r.Exemption.includeSuffix(pattern), raw)), true, nil
+			}
 		}
 		if write {
 			if d, hit := r.writeGuards(canon); hit {
@@ -85,16 +88,38 @@ func (r *PathPatternRule) writeGuards(canon string) (Decision, bool) {
 }
 
 func (r *PathPatternRule) evalGlob(ev *HookEvent) (Decision, bool, error) {
-	candidates, err := ev.resolved().glob()
+	call := ev.resolved()
+	candidates, err := call.glob()
 	if err != nil {
 		return Decision{}, false, err
 	}
 	for _, c := range candidates {
-		if reason, hit := classifySensitive(c); hit {
-			return r.deny(fmt.Sprintf("%s targets %s", ev.ToolName, reason)), true, nil
+		if reason, hit := classifySensitive(c.text); hit {
+			exempt, pattern, err := r.searchExemption(call, c)
+			if err != nil {
+				return Decision{}, false, err
+			}
+			if !exempt {
+				return r.deny(fmt.Sprintf("%s targets %s%s", ev.ToolName, reason, r.Exemption.includeSuffix(pattern))), true, nil
+			}
 		}
 	}
 	return Decision{}, false, nil
+}
+
+func (r *PathPatternRule) searchExemption(call *toolCall, c searchCandidate) (bool, string, error) {
+	if len(r.Exemption.SkipRoots) == 0 {
+		return false, "", nil
+	}
+	if c.err != nil || c.target == "" {
+		return false, "", c.err
+	}
+	canon, err := call.canonical(c.target)
+	if err != nil {
+		return false, "", err
+	}
+	exempt, pattern := r.Exemption.check(canon, true)
+	return exempt, pattern, nil
 }
 
 func (r *PathPatternRule) deny(reason string) Decision {

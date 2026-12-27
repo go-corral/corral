@@ -89,6 +89,8 @@ world-writable `chmod`, sensitive reads and redirects, and writes to protected c
 files. File-tool rules check paths, sensitive file names, and written content. Decisions
 are appended to the rotated JSON [audit log](../reference/audit-log.md).
 
+A repository config can exclude directories using relative paths from the credential path check and the content scan with [`policy.pathPattern`](../reference/config.md#policypathpattern) and [`policy.secretScan`](../reference/config.md#policysecretscan).
+
 MCP tools pass through the same policy path. corral scans their arguments for
 credentials and checks recognized path arguments against always-blocked locations. A
 credential in an MCP argument or an MCP request for `~/.ssh` is blocked. A remote path
@@ -99,9 +101,10 @@ MCP responses and Bash or Grep output are scanned before they enter model contex
 recognizable secret is found, the entire response is replaced with a marker rather than
 partially redacted.
 
-A configured MCP server remains an explicit operator grant. Policy checks its calls as
-described above, but does not decide whether the server's normal actions are appropriate.
-The agent cannot hand-edit a project `.mcp.json` registry to persist a new server. The
+A configured MCP server remains an explicit operator grant. Policy checks the
+arguments and responses of its calls, but does not decide whether the server's normal
+actions are appropriate.
+The agent cannot edit a project `.mcp.json` registry to persist a new server. The
 deliberate `claude mcp add` command remains available.
 
 ### 6. The agent cannot edit corral's controls

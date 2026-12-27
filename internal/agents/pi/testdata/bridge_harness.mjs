@@ -10,7 +10,7 @@
 // so this harness does not depend on node's TypeScript handling.
 import { writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -38,7 +38,7 @@ writeFileSync(mjs, src);
 const bridge = await import(pathToFileURL(mjs).href);
 
 const handlers = {};
-bridge.default({ on: (ev, fn) => (handlers[ev] = fn) });
+bridge.default({ on: (ev, fn) => (handlers[ev] = (event, ctx = { cwd: process.cwd() }) => fn(event, ctx)) });
 
 let failures = 0;
 const check = (cond, msg) => {
@@ -113,6 +113,34 @@ check(r && r.block === true, "tool_call /echo blocks");
 check(ev.hook_event_name === "PreToolUse", "tool_call sends PreToolUse");
 check(ev.tool_name === "Read" && ev.tool_input.file_path === "/echo/secret", "read{path} -> Read{file_path}");
 check(/^pi-\d+$/.test(ev.session_id) && ev.cwd === process.cwd(), "tool_call sends session_id and cwd");
+
+for (const [path, want] of [
+  ["echo/f", join(process.cwd(), "echo/f")],
+  ["@echo/f", join(process.cwd(), "echo/f")],
+  ["@/echo/f", "/echo/f"],
+  ["~/echo/f", join(homedir(), "echo/f")],
+  ["@~/echo/f", join(homedir(), "echo/f")],
+  ["file:///echo/a%20f", "/echo/a f"],
+  ["/echo/a\u{a0}f", "/echo/a f"],
+]) {
+  for (const [toolName, key] of [["read", "file_path"], ["write", "file_path"], ["edit", "file_path"], ["ls", "file_path"], ["find", "path"], ["grep", "path"]]) {
+    r = await handlers.tool_call({ toolName, input: { path } });
+    const got = JSON.parse(r.reason).tool_input[key];
+    check(got === want, `${toolName} ${path} -> ${want} (got ${got})`);
+  }
+}
+
+for (const [toolName, input, key, want] of [
+  ["read", { path: "echo/f" }, "file_path", "/session/echo/f"],
+  ["bash", { command: "cat /echo" }, "command", "cat /echo"],
+]) {
+  r = await handlers.tool_call({ toolName, input }, { cwd: "/session" });
+  ev = JSON.parse(r.reason);
+  check(ev.cwd === "/session" && ev.tool_input[key] === want, `tool_call ${toolName} uses the session directory`);
+  r = await handlers.tool_result({ toolName, input, content: [] }, { cwd: "/session" });
+  ev = JSON.parse(r.content[0].text);
+  check(ev.cwd === "/session" && ev.tool_input[key] === want, `tool_result ${toolName} uses the session directory`);
+}
 
 r = await handlers.tool_call({ toolName: "edit", input: { path: "/echo/f", edits: [{ oldText: "a", newText: "b" }] } });
 ev = JSON.parse(r.reason);

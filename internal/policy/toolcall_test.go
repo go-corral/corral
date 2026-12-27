@@ -67,8 +67,8 @@ func TestToolCallResolution(t *testing.T) {
 
 		// --- glob candidates ---
 		{"pattern", "Glob", `{"pattern":"*.go"}`, toolSearch, nil, false, nil, false, "", false, []string{"*.go"}, false},
-		{"path and pattern with their join", "Glob", `{"pattern":"*","path":"/home/u/.ssh"}`, toolSearch, []string{"/home/u/.ssh"}, false, nil, false, "", false, []string{"*", "/home/u/.ssh", filepath.Join("/home/u/.ssh", "*")}, false},
-		{"grep glob filter with its join", "Grep", `{"pattern":"x","path":"/p","glob":"*.md"}`, toolSearch, []string{"/p"}, false, nil, false, "", false, []string{"x", "*.md", "/p", filepath.Join("/p", "x"), filepath.Join("/p", "*.md")}, false},
+		{"path and pattern with their join", "Glob", `{"pattern":"*","path":"/home/u/.ssh"}`, toolSearch, []string{"/home/u/.ssh"}, false, nil, false, "", false, []string{"*", filepath.Join("/home/u/.ssh", "*"), "/home/u/.ssh"}, false},
+		{"grep glob filter with its join", "Grep", `{"pattern":"x","path":"/p","glob":"*.md"}`, toolSearch, []string{"/p"}, false, nil, false, "", false, []string{"x", filepath.Join("/p", "x"), "*.md", filepath.Join("/p", "*.md"), "/p"}, false},
 		{"a number pattern errors", "Glob", `{"pattern":123}`, toolSearch, nil, false, nil, false, "", false, nil, true},
 		{"a wrong type at pattern does not error the command", "Bash", `{"command":"ls","pattern":123}`, toolOther, nil, false, nil, false, "ls", false, nil, true},
 
@@ -97,7 +97,14 @@ func TestToolCallResolution(t *testing.T) {
 			}
 			checkResolved(t, "paths", call.paths, tt.paths, tt.pathsErr)
 			checkResolved(t, "contents", call.contents, tt.contents, tt.contentsErr)
-			checkResolved(t, "glob", call.glob, tt.glob, tt.globErr)
+			checkResolved(t, "glob", func() ([]string, error) {
+				candidates, err := call.glob()
+				var texts []string
+				for _, c := range candidates {
+					texts = append(texts, c.text)
+				}
+				return texts, err
+			}, tt.glob, tt.globErr)
 
 			got, err := call.command()
 			if (err != nil) != tt.commandErr {

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -148,13 +149,20 @@ type Providers struct {
 }
 
 type Policy struct {
-	SecretScan SecretScan   `yaml:"secretScan"`
-	Audit      audit.Config `yaml:"audit"`
+	SecretScan  SecretScan   `yaml:"secretScan"`
+	PathPattern PathPattern  `yaml:"pathPattern"`
+	Audit       audit.Config `yaml:"audit"`
 }
 
 type SecretScan struct {
 	EntropyThreshold float64  `yaml:"entropyThreshold"`
 	SkipPaths        []string `yaml:"skipPaths"`
+	IncludePaths     []string `yaml:"includePaths"`
+}
+
+type PathPattern struct {
+	SkipPaths    []string `yaml:"skipPaths"`
+	IncludePaths []string `yaml:"includePaths"`
 }
 
 var reservedEnvNames = buildReservedEnvNames()
@@ -290,6 +298,10 @@ policy:
   secretScan:
     entropyThreshold: 0
     skipPaths: []
+    includePaths: []
+  pathPattern:
+    skipPaths: []
+    includePaths: []
   # The audit log is always on — tool-call decisions are unconditionally logged, so there
   # is no enable switch. Rotation is TIME-based: the live log is rolled to a timestamped
   # backup once it is older than rotateInterval, backups older than retention are pruned,
@@ -383,6 +395,9 @@ func Load(opt LoadOptions) (*Config, []Source, error) {
 			if err := dec.Decode(&Config{}); err != nil {
 				return nil, nil, fmt.Errorf("invalid %s config %s: %w", fl.kind, fl.path, err)
 			}
+			if err := resolvePolicyPaths(m, filepath.Dir(fl.path)); err != nil {
+				return nil, nil, fmt.Errorf("invalid %s config %s: %w", fl.kind, fl.path, err)
+			}
 		}
 		merged = mergeMap(merged, m)
 		sum := sha256.Sum256(data)
@@ -465,9 +480,25 @@ func (c *Config) Validate(home string) error {
 		return err
 	}
 
-	for _, p := range c.Policy.SecretScan.SkipPaths {
-		if err := pathutil.RequireAbs("policy.secretScan.skipPaths", p); err != nil {
-			return err
+	for _, list := range []struct {
+		key     string
+		paths   []string
+		pattern bool
+	}{
+		{"policy.secretScan.skipPaths", c.Policy.SecretScan.SkipPaths, false},
+		{"policy.secretScan.includePaths", c.Policy.SecretScan.IncludePaths, true},
+		{"policy.pathPattern.skipPaths", c.Policy.PathPattern.SkipPaths, false},
+		{"policy.pathPattern.includePaths", c.Policy.PathPattern.IncludePaths, true},
+	} {
+		for _, p := range list.paths {
+			if !filepath.IsAbs(p) {
+				return fmt.Errorf("%s: %q must be a non-empty relative, absolute, or ~/ path", list.key, p)
+			}
+			if list.pattern {
+				if err := validatePattern(list.key, p); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if c.Policy.SecretScan.EntropyThreshold < 0 {
@@ -529,16 +560,22 @@ func (c *Config) EffectiveBlockedPaths(home string) []string {
 }
 
 func (c *Config) expandPaths(home string) {
-	exp := func(ss []string) {
+	exp := func(ss []string, h string) {
 		for i := range ss {
-			ss[i] = filepath.Clean(expandTilde(ss[i], home))
+			if ss[i] != "" {
+				ss[i] = filepath.Clean(expandTilde(ss[i], h))
+			}
 		}
 	}
-	exp(c.Providers.Paths.RW)
-	exp(c.Providers.Paths.RO)
-	exp(c.Providers.Block.Directories)
-	exp(c.Providers.Block.Files)
-	exp(c.Policy.SecretScan.SkipPaths)
+	patternHome := escapeGlob(home)
+	exp(c.Providers.Paths.RW, home)
+	exp(c.Providers.Paths.RO, home)
+	exp(c.Providers.Block.Directories, home)
+	exp(c.Providers.Block.Files, home)
+	exp(c.Policy.SecretScan.SkipPaths, home)
+	exp(c.Policy.SecretScan.IncludePaths, patternHome)
+	exp(c.Policy.PathPattern.SkipPaths, home)
+	exp(c.Policy.PathPattern.IncludePaths, patternHome)
 	if c.Policy.Audit.Path != "" {
 		c.Policy.Audit.Path = filepath.Clean(expandTilde(c.Policy.Audit.Path, home))
 	}
@@ -606,6 +643,58 @@ func expandTilde(p, home string) string {
 		return filepath.Join(home, p[2:])
 	}
 	return p
+}
+
+// escapeGlob escapes glob syntax in a literal directory.
+func escapeGlob(dir string) string {
+	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(dir)
+}
+
+// resolvePolicyPaths rewrites the relative entries of the policy path lists in
+// one file's map against dir, at the top level and in each profile, before the
+// layers merge. It rejects an entry that YAML does not read as a string, such
+// as an unquoted ~. Entries that start with ~ and empty entries stay unchanged:
+// ~ expands after the merge, and an empty entry must stay invalid instead of
+// becoming dir.
+func resolvePolicyPaths(m map[string]any, dir string) error {
+	sections := []any{m}
+	profiles, _ := m["profiles"].(map[string]any)
+	for _, profile := range profiles {
+		sections = append(sections, profile)
+	}
+	for _, section := range sections {
+		sec, _ := section.(map[string]any)
+		policy, _ := sec["policy"].(map[string]any)
+		for _, name := range []string{"secretScan", "pathPattern"} {
+			check, _ := policy[name].(map[string]any)
+			for key, base := range map[string]string{"skipPaths": dir, "includePaths": escapeGlob(dir)} {
+				list, _ := check[key].([]any)
+				for i, entry := range list {
+					s, ok := entry.(string)
+					if !ok {
+						if entry == nil {
+							entry = "null (~)"
+						}
+						return fmt.Errorf("policy.%s.%s: entry %v is not a string; put the entry in quotes", name, key, entry)
+					}
+					if s != "" && !filepath.IsAbs(s) && !strings.HasPrefix(s, "~") {
+						list[i] = filepath.Join(base, s)
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validatePattern reports whether p is a well-formed path.Match pattern.
+func validatePattern(key, p string) error {
+	for _, seg := range strings.Split(p, "/") {
+		if _, err := path.Match(seg, ""); err != nil {
+			return fmt.Errorf("%s: %q is not a valid pattern", key, p)
+		}
+	}
+	return nil
 }
 
 func parseYAMLMap(data []byte) (map[string]any, error) {

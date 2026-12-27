@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -20,7 +21,7 @@ type toolCall struct {
 	paths    func() ([]string, error)
 	contents func() ([]string, error)
 	command  func() (string, error)
-	glob     func() ([]string, error)
+	glob     func() ([]searchCandidate, error)
 
 	canon map[string]canonResult
 }
@@ -221,10 +222,15 @@ func (c *toolCall) decodeCommand() (string, error) {
 	return fieldString(f.Command)
 }
 
+type searchCandidate struct {
+	text, target string
+	err          error
+}
+
 // decodeGlob returns the non-empty patterns a search tool could act on: the raw pattern, Grep's glob
 // filter, the base path, and the joins (the effective target), so both `Glob ~/.ssh/*` and
 // `Glob path=~/.ssh pattern=*` (and `Grep glob=~/.ssh/*`) are caught.
-func (c *toolCall) decodeGlob() ([]string, error) {
+func (c *toolCall) decodeGlob() ([]searchCandidate, error) {
 	f, err := c.fields()
 	if err != nil {
 		return nil, err
@@ -241,21 +247,67 @@ func (c *toolCall) decodeGlob() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []string
-	for _, s := range []string{pattern, glob, path} {
-		if s != "" {
-			out = append(out, s)
+	cwd := c.ev.Cwd
+	if !filepath.IsAbs(cwd) {
+		cwd = ""
+	}
+	var out []searchCandidate
+	candidate := func(text, target string) searchCandidate {
+		s := searchCandidate{text: text}
+		if target != "" {
+			s.target, s.err = lexicalAbs(target, cwd)
+		}
+		return s
+	}
+	baseOK := resolvableValue(path)
+	for i, s := range []string{pattern, glob} {
+		if s == "" {
+			continue
+		}
+		var fixed string
+		// Grep splits glob at whitespace and commas, and a leading ! selects every other file.
+		unresolvable := i == 1 && c.ev.ToolName == "Grep" && (strings.ContainsAny(s, ", \t\r\n") || strings.HasPrefix(s, "!"))
+		if !unresolvable {
+			fixed = searchFilterDir(s)
+		}
+		var joined string
+		if baseOK && fixed != "" {
+			joined = filepath.Join(path, fixed)
+		}
+		target := fixed
+		if path != "" && !filepath.IsAbs(s) {
+			target = joined
+		}
+		out = append(out, candidate(s, target))
+		if path != "" {
+			out = append(out, candidate(filepath.Join(path, s), joined))
 		}
 	}
 	if path != "" {
-		if pattern != "" {
-			out = append(out, filepath.Join(path, pattern))
+		var target string
+		if baseOK {
+			target = path
 		}
-		if glob != "" {
-			out = append(out, filepath.Join(path, glob))
-		}
+		out = append(out, candidate(path, target))
 	}
 	return out, nil
+}
+
+func searchFilterDir(value string) string {
+	if !resolvableValue(value) || strings.Contains(filepath.Base(value), "..") {
+		return ""
+	}
+	fixed, glob := splitExemptionPath(value)
+	if glob == "" {
+		if trimmed := strings.TrimRight(value, "/"); trimmed != "" {
+			return filepath.Dir(trimmed)
+		}
+		return value
+	}
+	if fixed == "" {
+		return "."
+	}
+	return fixed
 }
 
 // canonical returns the canonical form of a raw event path, resolved in the event's filesystem and

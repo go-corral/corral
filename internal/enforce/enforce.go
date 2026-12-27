@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 
 	"github.com/go-corral/corral/internal/agents"
 	"github.com/go-corral/corral/internal/alwaysblocked"
@@ -119,7 +120,7 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	if err != nil {
 		return nil, err
 	}
-	roots, err := canonicalizeAll(append(cfg.ConfigBlockedDirs(in.Home), cfg.ConfigBlockedFiles(in.Home)...), fsys)
+	roots, err := canonicalizeAll(slices.Concat(cfg.ConfigBlockedDirs(in.Home), cfg.ConfigBlockedFiles(in.Home)), fsys)
 	if err != nil {
 		return nil, err
 	}
@@ -128,10 +129,16 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 	if err != nil {
 		return nil, err
 	}
-	skip, err := canonicalizeAll(cfg.Policy.SecretScan.SkipPaths, fsys)
+	scanExemption, err := buildExemption(fsys, "policy.secretScan", cfg.Policy.SecretScan.SkipPaths, cfg.Policy.SecretScan.IncludePaths)
 	if err != nil {
 		return nil, err
 	}
+
+	pathExemption, err := buildExemption(fsys, "policy.pathPattern", cfg.Policy.PathPattern.SkipPaths, cfg.Policy.PathPattern.IncludePaths)
+	if err != nil {
+		return nil, err
+	}
+	pathExemption.Never = slices.Concat(alwaysRoots, roots)
 
 	// Non-corral hook script paths from the active agent's settings.
 	hookPaths := canonicalHookPaths(files.hookPaths, fsys)
@@ -174,16 +181,32 @@ func newEngine(in Inputs, files policyFiles, fsys policy.FS) (*policy.Engine, er
 		&policy.BlockedPathRule{RuleName: "blocked-path", Roots: roots},
 		// Repo AI ignore globs: additive deny (no negation).
 		&policy.AIIgnoreRule{Root: aiRoot, Patterns: ai.Patterns},
-		&policy.BashRule{SelfProtect: sp},
+		&policy.BashRule{SelfProtect: sp, Exemption: pathExemption},
 		// Name-based gate before the costlier content scan.
-		&policy.PathPatternRule{SelfProtect: sp},
+		&policy.PathPatternRule{SelfProtect: sp, Exemption: pathExemption},
 		// Content secret scan: known formats always on; entropy heuristic on positive threshold.
 		&policy.SecretScanRule{
 			EntropyThreshold: cfg.Policy.SecretScan.EntropyThreshold,
-			SkipRoots:        skip,
+			Exemption:        scanExemption,
 		},
 	)
 	return eng, nil
+}
+
+func buildExemption(fsys policy.FS, setting string, skip, include []string) (policy.Exemption, error) {
+	roots, err := canonicalizeAll(skip, fsys)
+	if err != nil {
+		return policy.Exemption{}, fmt.Errorf("%s.skipPaths: %w", setting, err)
+	}
+	e := policy.Exemption{Setting: setting, SkipRoots: roots}
+	for _, raw := range include {
+		pattern, err := policy.CompileIncludePattern(fsys, raw)
+		if err != nil {
+			return policy.Exemption{}, fmt.Errorf("%s.includePaths %q: %w", setting, raw, err)
+		}
+		e.Includes = append(e.Includes, pattern)
+	}
+	return e, nil
 }
 
 // canonicalHookPaths canonicalizes in fsys and de-duplicates the extra host artifacts the active
@@ -273,8 +296,8 @@ func auditProtectedPaths(base string, fsys policy.FS) map[string]string {
 	return out
 }
 
-// canonicalizeAll canonicalizes trusted deny roots in fsys, failing closed on any error except
-// a permission error on the root itself.
+// canonicalizeAll canonicalizes trusted roots in fsys. It keeps the lexical path of a root that
+// it has no permission to resolve, and fails closed on any other error.
 func canonicalizeAll(paths []string, fsys policy.FS) ([]string, error) {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {

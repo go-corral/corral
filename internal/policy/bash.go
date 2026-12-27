@@ -3,6 +3,7 @@ package policy
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -13,6 +14,7 @@ import (
 // and shell redirections into secret files. A command that cannot be parsed is denied (fail-closed).
 type BashRule struct {
 	SelfProtect SelfProtect
+	Exemption   Exemption
 }
 
 func (r *BashRule) Name() string { return "bash" }
@@ -29,7 +31,7 @@ func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 	if cmd == "" {
 		return Decision{}, false, nil
 	}
-	pb, perr := parseBash(cmd)
+	pb, perr := parseBash(cmd, len(r.Exemption.SkipRoots) != 0)
 	if perr != nil {
 		return Decision{
 			Action: Deny,
@@ -37,7 +39,7 @@ func (r *BashRule) Evaluate(ev *HookEvent) (Decision, bool, error) {
 			Reason: fmt.Sprintf("could not parse the shell command, so it cannot be verified safe: %v", perr),
 		}, true, nil
 	}
-	if d, hit := pb.check(r.Name(), r.SelfProtect, ev); hit {
+	if d, hit := pb.check(r.Name(), bashPathCheck{ev: ev, self: r.SelfProtect, exemption: r.Exemption, mayChangeDir: pb.mayChangeDir}); hit {
 		return d, true, nil
 	}
 	return Decision{}, false, nil
@@ -71,6 +73,7 @@ type parsedBash struct {
 	pipeDests      []simpleCommand
 	redirects      []redirect
 	shellProcSubst bool
+	mayChangeDir   bool
 }
 
 type simpleCommand struct {
@@ -98,7 +101,7 @@ type redirect struct {
 	expanded bool
 }
 
-func parseBash(cmd string) (*parsedBash, error) {
+func parseBash(cmd string, checkDir bool) (*parsedBash, error) {
 	parser := syntax.NewParser(syntax.Variant(syntax.LangBash))
 	f, err := parser.Parse(strings.NewReader(cmd), "")
 	if err != nil {
@@ -109,6 +112,13 @@ func parseBash(cmd string) (*parsedBash, error) {
 
 	syntax.Walk(f, func(n syntax.Node) bool {
 		switch x := n.(type) {
+		case *syntax.Word:
+			if checkDir && !pb.mayChangeDir {
+				switch strings.TrimPrefix(wordText(x).text, `\`) { // \cd skips an alias
+				case "cd", "pushd", "popd":
+					pb.mayChangeDir = true
+				}
+			}
 		case *syntax.CallExpr:
 			sc := callToSimple(x)
 			pb.cmds = append(pb.cmds, sc)
@@ -227,7 +237,7 @@ func isWriteRedir(op syntax.RedirOperator) bool {
 	return false
 }
 
-func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Decision, bool) {
+func (pb *parsedBash) check(ruleName string, paths bashPathCheck) (Decision, bool) {
 	deny := func(reason string) (Decision, bool) {
 		return Decision{Action: Deny, Rule: ruleName, Reason: reason}, true
 	}
@@ -255,15 +265,17 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 		case "":
 			// Command name hidden behind a shell expansion: block only when an argument is a
 			// secret path or corral's own config; a benign expanded command is unaffected.
-			if reason, _, hit := firstSensitiveArg(sc.args(), ev, sp, true); hit {
+			paths := paths
+			paths.exemption = Exemption{}
+			if reason, _, hit := paths.firstSensitiveArg(sc.args(), true); hit {
 				return deny(fmt.Sprintf("a command whose name is hidden by a shell expansion targets %s and cannot be verified safe", reason))
 			}
 		case "rm":
-			if reason, hit := checkRM(sc, sp, ev); hit {
+			if reason, hit := paths.checkRM(sc); hit {
 				return deny(reason)
 			}
 		case "ln":
-			if reason, hit := checkLn(sc, sp, ev); hit {
+			if reason, hit := paths.checkLn(sc); hit {
 				return deny(reason)
 			}
 		case "chmod":
@@ -271,11 +283,11 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 				return deny(reason)
 			}
 		case "shred", "truncate", "wipe":
-			if reason, _, hit := firstSensitiveArg(sc.args(), ev, sp, true); hit {
+			if reason, _, hit := paths.firstSensitiveArg(sc.args(), true); hit {
 				return deny(fmt.Sprintf("%s of %s", sc.name, reason))
 			}
 		case "find":
-			if reason, hit := checkFind(sc, sp, ev); hit {
+			if reason, hit := paths.checkFind(sc); hit {
 				return deny(reason)
 			}
 		}
@@ -287,7 +299,7 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 		}
 
 		if fileReaders[sc.name] {
-			if reason, _, hit := firstSensitiveArg(sc.args(), ev, sp, false); hit {
+			if reason, _, hit := paths.firstSensitiveArg(sc.args(), false); hit {
 				return deny(fmt.Sprintf("reading %s via `%s` bypasses the Read gate", reason, sc.name))
 			}
 		}
@@ -297,7 +309,7 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 		if !rd.write {
 			continue
 		}
-		if reason, self, hit := matchSensitive(rd.target, rd.expanded, ev, sp, true); hit {
+		if reason, self, hit := paths.matchSensitive(argWord{text: rd.target, hasExpansion: rd.expanded}, true); hit {
 			if self {
 				return deny(fmt.Sprintf("redirecting output into %s would disable corral", reason))
 			}
@@ -308,7 +320,7 @@ func (pb *parsedBash) check(ruleName string, sp SelfProtect, ev *HookEvent) (Dec
 	return Decision{}, false
 }
 
-func checkRM(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
+func (p bashPathCheck) checkRM(sc simpleCommand) (string, bool) {
 	recursive := false
 	var targets []argWord
 	for _, a := range sc.args() {
@@ -328,20 +340,21 @@ func checkRM(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	if !recursive {
 		return "", false
 	}
+	p.tree = true
 	for _, a := range targets {
 		clean := strings.TrimRight(a.text, "/")
 		switch clean {
 		case "", "/", "~", "$HOME", "/*":
 			return fmt.Sprintf("recursive delete of %q", a.text), true
 		}
-		if reason, _, hit := matchSensitive(a.text, a.hasExpansion, ev, sp, true); hit {
+		if reason, _, hit := p.matchSensitive(a, true); hit {
 			return fmt.Sprintf("recursive delete of %s", reason), true
 		}
 	}
 	return "", false
 }
 
-func checkFind(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
+func (p bashPathCheck) checkFind(sc simpleCommand) (string, bool) {
 	deletes := false
 	for _, a := range sc.args() {
 		if a.text == "-delete" {
@@ -352,8 +365,14 @@ func checkFind(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	if !deletes {
 		return "", false
 	}
-	if reason, _, hit := firstSensitiveArg(sc.args(), ev, sp, true); hit {
-		return fmt.Sprintf("find -delete targeting %s", reason), true
+	p.tree = true
+	for _, a := range sc.args() {
+		if strings.HasPrefix(a.text, "-") {
+			p.exemption = Exemption{}
+		}
+		if reason, _, hit := p.matchSensitive(a, true); hit {
+			return fmt.Sprintf("find -delete targeting %s", reason), true
+		}
 	}
 	return "", false
 }
@@ -361,12 +380,13 @@ func checkFind(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 // checkLn denies creating a link whose source or link name is a secret/credential path or
 // corral's own config: `ln -s ~/.ssh /tmp/bridge` builds a symlink bridge, `ln ~/.aws/credentials x`
 // hard-links secret content. Either endpoint being sensitive is enough.
-func checkLn(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
+func (p bashPathCheck) checkLn(sc simpleCommand) (string, bool) {
+	p.exemption = Exemption{}
 	for _, a := range sc.args() {
 		if strings.HasPrefix(a.text, "-") {
 			continue
 		}
-		if reason, self, hit := matchSensitive(a.text, a.hasExpansion, ev, sp, true); hit {
+		if reason, self, hit := p.matchSensitive(a, true); hit {
 			if self {
 				return fmt.Sprintf("creating a link to %s would disable corral", reason), true
 			}
@@ -376,32 +396,40 @@ func checkLn(sc simpleCommand, sp SelfProtect, ev *HookEvent) (string, bool) {
 	return "", false
 }
 
-// pathCandidates returns the raw shell token and, for literal paths, its canonical form. The raw
-// token is always retained, so canonicalization can only add a deny. Expansions and unresolvable
-// paths remain raw because this Bash check is a secondary layer.
-func pathCandidates(text string, expanded bool, ev *HookEvent) []string {
-	if expanded || text == "" {
-		return []string{text}
-	}
-	canon, err := ev.canonicalize(text)
-	if err != nil || canon == text {
-		return []string{text}
-	}
-	return []string{text, canon}
+type bashPathCheck struct {
+	ev           *HookEvent
+	self         SelfProtect
+	exemption    Exemption
+	mayChangeDir bool
+	tree         bool
 }
 
-// matchSensitive sweeps a shell token's path candidates (raw + symlink-resolved) and reports the
-// first that is a secret/credential path (classifySensitive) or, when checkSelf is true, corral's
-// own protected config (selfConfigMatch). The self return distinguishes the two. classifySensitive
-// is tested before selfConfigMatch; the two never match the same canonical path, so the order does
-// not change which message a token produces.
-func matchSensitive(text string, expanded bool, ev *HookEvent, sp SelfProtect, checkSelf bool) (reason string, self bool, hit bool) {
-	for _, c := range pathCandidates(text, expanded, ev) {
-		if r, h := classifySensitive(c); h {
-			return r, false, true
+// matchSensitive checks the raw word and, for a literal word, its canonical form. The raw word always
+// counts, so canonicalization can only add a deny. An exempt word skips classifySensitive but not
+// selfConfigMatch. self reports a hit on corral's own protected config.
+func (p bashPathCheck) matchSensitive(word argWord, checkSelf bool) (reason string, self bool, hit bool) {
+	text := word.text
+	candidates := []string{text}
+	var canon string
+	if !word.hasExpansion && text != "" {
+		if path, err := p.ev.canonicalize(text); err == nil {
+			canon = path
+			if canon != text {
+				candidates = append(candidates, canon)
+			}
+		}
+	}
+	exempt := false
+	for _, c := range candidates {
+		if r, h := classifySensitive(c); h && !exempt {
+			var pattern string
+			exempt, pattern = p.exemptWord(text, canon)
+			if !exempt {
+				return r + p.exemption.includeSuffix(pattern), false, true
+			}
 		}
 		if checkSelf {
-			if r, ok := selfConfigMatch(c, sp); ok {
+			if r, ok := selfConfigMatch(c, p.self); ok {
 				return r, true, true
 			}
 		}
@@ -409,9 +437,27 @@ func matchSensitive(text string, expanded bool, ev *HookEvent, sp SelfProtect, c
 	return "", false, false
 }
 
-func firstSensitiveArg(args []argWord, ev *HookEvent, sp SelfProtect, checkSelf bool) (reason string, self bool, hit bool) {
+func (p bashPathCheck) exemptWord(text, canon string) (bool, string) {
+	if len(p.exemption.SkipRoots) == 0 || canon == "" || strings.HasPrefix(text, "-") || strings.HasPrefix(text, "@") ||
+		(p.mayChangeDir && !filepath.IsAbs(text)) {
+		return false, ""
+	}
+	// The kernel resolves .. from the target of a symlink, but canon drops the segment before it.
+	if slices.Contains(strings.Split(text, "/"), "..") {
+		return false, ""
+	}
+	// The shell uses a glob that matches no file as a literal path.
+	exempt, pattern := p.exemption.checkFile(text, canon, p.tree)
+	if !exempt || !strings.ContainsAny(text, "*?[") {
+		return exempt, pattern
+	}
+	exempt, pattern, err := p.exemption.checkRaw(p.ev.fs(), text, p.ev.Cwd, p.tree)
+	return err == nil && exempt, pattern
+}
+
+func (p bashPathCheck) firstSensitiveArg(args []argWord, checkSelf bool) (reason string, self bool, hit bool) {
 	for _, a := range args {
-		if r, s, h := matchSensitive(a.text, a.hasExpansion, ev, sp, checkSelf); h {
+		if r, s, h := p.matchSensitive(a, checkSelf); h {
 			return r, s, h
 		}
 	}

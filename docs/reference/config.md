@@ -84,6 +84,10 @@ policy:
   secretScan:
     entropyThreshold: 0
     skipPaths: []
+    includePaths: []
+  pathPattern:
+    skipPaths: []
+    includePaths: []
   audit:
     path: ""
     rotateInterval: 1w
@@ -642,16 +646,27 @@ grants:
 
 ### `policy`
 
-Tunes the hook-side policy engine.
+Configures the hook-side policy engine. Two hook rules check for credentials: the content scan (`secret-scan`) reads file contents, and the path check (`path-pattern`) looks at path names such as `*.pem` or `.env`. You can exempt paths from these checks, for example in a repository that holds test keys, certificates or `.env` fixtures.
+
+`policy.secretScan` and `policy.pathPattern` are configured the same way:
+
+- **`skipPaths`**: directories the check leaves alone. A path at or under a skip directory is exempt from that check.
+- **`includePaths`**: glob patterns that re-include paths under a skip directory. Include wins over skip. Patterns match segment by segment: `*` and `?` within one segment, `**` across segments.
+
+A relative entry resolves against the directory of the config file, so `testdata` in a repository's `.corral.yml` means the directory next to that file.
+
+Always-blocked paths, `providers.block` entries, AI-ignore rules, corral's own files, and the Bash construct rules stay in force, and tool output is still scanned. A deny message tells you which setting would fix it; some values, such as paths starting with `~` or containing `..`, are never exempt.
 
 #### `policy.secretScan`
 
-- **`entropyThreshold`** (float, default `0`): values greater than `0` enable the
-  high-entropy heuristic at that bits-per-byte threshold. A threshold around `4.0` to
-  `4.5` is typical for base64. `0` scans only known credential formats. Negative values
-  are rejected.
-- **`skipPaths`** (list of absolute or `~`-relative directories, default `[]`): paths
-  exempt from content scanning.
+- **`entropyThreshold`** (float, default `0`): values greater than `0` enable the high-entropy heuristic at that bits-per-byte threshold. A threshold around `4.0` to `4.5` is typical for base64. `0` scans only known credential formats. Negative values are rejected.
+- **`skipPaths`** (list of paths, default `[]`): directories the content scan exempts.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip directory for the content scan.
+
+#### `policy.pathPattern`
+
+- **`skipPaths`** (list of paths, default `[]`): directories the path check exempts.
+- **`includePaths`** (list of glob patterns, default `[]`): patterns that re-include paths under a skip directory for the path check.
 
 #### `policy.audit`
 

@@ -1,18 +1,10 @@
 # Why repository config requires approval
 
-A repository's `.corral.yml` and `.corral.local.yml` can enable providers, add
-read-write paths, choose credential targets, and name session hooks that run on the
-host. Because the repository author and the operator may be different people,
-corral does not let a real `run` or `sync` proceed until the operator approves
-these files interactively.
+A repository's `.corral.yml` and `.corral.local.yml` can enable providers, add read-write paths, choose credential targets and add session hooks that run on the host. Because the repository author and the operator may be different people, corral stops a real `run` or `sync` until the operator approves these files.
 
-Approval is tied to the exact bytes of each file. The first real `run` or `sync`
-prompts, and any later content change prompts again. This includes changes that do
-not alter the parsed settings, such as comments.
+The first real `run` or `sync` asks for approval. Any later content change prompts again.
 
-corral stores approval records under `$XDG_STATE_HOME/corral/trust`, or
-`~/.local/state/corral/trust` when `XDG_STATE_HOME` is unset. This is state rather
-than cache, so clearing corral's cache does not remove approvals.
+corral stores approval records under `$XDG_STATE_HOME/corral/trust`, or `~/.local/state/corral/trust` when `XDG_STATE_HOME` is unset.
 
 ## Which files require approval?
 

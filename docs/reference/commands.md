@@ -166,12 +166,12 @@ blocked     7 paths: 6 always blocked + 1 configured
 
 Sections follow:
 
-| Section         | Content                                                                                                                                                                                                                                                        |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `warnings`      | Advisory warnings about the config, and repository config, session-hook executables, or kubeconfigs that are not approved, changed since approval, or unreadable. Shown only when there are warnings.                                                          |
-| `blocked paths` | Each effective blocked path, marked `always blocked` or `configured`. Shown only with `--list`.                                                                                                                                                                |
-| `settings`      | Each loaded config file with its approval state, the private home, network, hostname, agent settings, environment passthrough names, session-hook executables, and one row per enabled provider with what it adds to the sandbox and its setup-error behavior. |
-| `path grants`   | The working directory and each extra grant in one tree, with its access (`rw` or `ro`) and the config that grants it.                                                                                                                                          |
+| Section         | Content                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `warnings`      | Advisory warnings about the config, session-hook executables or kubeconfigs that are not approved or unreadable. Shown only when there are warnings. |
+| `blocked paths` | Each effective blocked path, marked `always blocked` or `configured`. Shown only with `--list`.                                                      |
+| `settings`      | Each loaded config file with its approval state and all session related config attributes.                                                           |
+| `path grants`   | The working directory and each extra grant in one tree, with its access (`rw` or `ro`) and the config that grants it.                                |
 
 ```text
 path grants ──────────────────────────────────────────────────────
