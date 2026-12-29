@@ -256,11 +256,11 @@ func TestDoctorEnumeratesAllAgents(t *testing.T) {
 	home := t.TempDir()
 	isolateConfigEnv(t, home, home)
 	t.Setenv("CORRAL_DISABLE_HOOKS", "")
-	stubAgentBinaries(t, "claude", "pi")
+	stubAgentBinaries(t, "claude", "pi", "vibe")
 
 	out := captureStdout(t, func() { cmdDoctor(nil, "test") })
 
-	if !strings.Contains(out, "agents      ! claude hooks not registered +1\n") {
+	if !strings.Contains(out, "agents      ! claude hooks not registered +2\n") {
 		t.Errorf("the agents roll-up should name claude's missing hooks and count pi's warning:\n%s", out)
 	}
 	for _, want := range []string{
@@ -268,9 +268,42 @@ func TestDoctorEnumeratesAllAgents(t *testing.T) {
 		"→ corral sync claude\n",
 		"  ! pi              presence backstop not installed\n",
 		"→ corral sync pi\n",
+		"  ! vibe            hooks not registered\n",
+		"→ corral sync vibe\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("doctor should report %q:\n%s", want, out)
+		}
+	}
+}
+
+// The project's hooks file is the one in the working directory. In the home directory, that path
+// is the user's own file.
+func TestDoctorReadsProjectHooks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stub uses /bin/sh")
+	}
+	const replaced = "replaces corral's corral-pre-tool"
+	hook := []byte("[[hooks]]\nname = \"corral-pre-tool\"\ntype = \"pre_tool\"\ncommand = \"true\"\n")
+	for _, inHome := range []bool{false, true} {
+		home := t.TempDir()
+		dir := home
+		if !inHome {
+			dir = filepath.Join(home, "proj")
+		}
+		if err := os.MkdirAll(filepath.Join(dir, ".vibe"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".vibe", "hooks.toml"), hook, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		isolateConfigEnv(t, home, dir)
+		t.Setenv("VIBE_HOME", "")
+		stubAgentBinaries(t, "vibe")
+
+		out := captureStdout(t, func() { cmdDoctor(nil, "test") })
+		if got := strings.Contains(out, replaced); got == inHome {
+			t.Errorf("in home %v: output contains %q = %v:\n%s", inHome, replaced, got, out)
 		}
 	}
 }

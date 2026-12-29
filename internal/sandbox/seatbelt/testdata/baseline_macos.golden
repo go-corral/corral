@@ -43,6 +43,7 @@
 (literal "/dev/dtracehelper")
 (literal "/dev/autofs_nowait")
 (regex #"^/dev/ttys")
+(literal "/dev/fd")
 (regex #"^/dev/fd/")
 (literal "/Users/u/.gitconfig")
 (literal "/Users/u/.gitignore_global")

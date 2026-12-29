@@ -90,6 +90,7 @@ Tokens (`$HOME`, `$AGENT_CONFIG_DIR`, …) are expanded per launch.
 | `/dev/dtracehelper` | rw | node | node DTrace USDT probe registration |
 | `/dev/autofs_nowait` | rw | node | autofs do-not-block control device |
 | `^/dev/ttys` | rw | regex | Pty slaves (Bash tool / interactive shell) |
+| `/dev/fd` | ro | node | fdesc directory node, opened directly by harnesses that pipe commands through it |
 | `^/dev/fd/` | rw | regex | Process-substitution / inherited fds |
 | `$HOME/.gitconfig` | ro | optional, node, resolve-symlinks | Git identity |
 | `$HOME/.gitignore_global` | ro | optional, node, resolve-symlinks | Global gitignore (core.excludesFile) |

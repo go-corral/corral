@@ -514,3 +514,37 @@ func TestUninstallOpencodeBackstop(t *testing.T) {
 	mustNotExist(t, backstop)
 	mustExist(t, other)
 }
+
+func TestUninstallVibeListsAndRemovesBlock(t *testing.T) {
+	home := t.TempDir()
+	uninstallEnv(t, home)
+	vibeHome := filepath.Join(home, ".vibe")
+	t.Setenv("VIBE_HOME", vibeHome)
+	a, ok := agents.Lookup("vibe")
+	if !ok {
+		t.Fatal("vibe agent is not registered")
+	}
+	hooksPath := filepath.Join(vibeHome, "hooks.toml")
+	userHook := "[[hooks]]\nname = \"user\"\ntype = \"pre_tool\"\ncommand = \"true\"\n"
+	writeFiles(t, map[string]string{hooksPath: userHook})
+	if _, err := a.Sync(agents.SyncInput{Home: home, Host: envMap(), BinaryPath: "/usr/local/bin/corral"}); err != nil {
+		t.Fatalf("seed vibe sync: %v", err)
+	}
+
+	fp := collectUninstallFootprint(uninstallOptions{Home: home, Host: envMap()})
+	var listed strings.Builder
+	printUninstallFootprint(&listed, report.NewStyle(false, false), fp)
+	mustContain(t, listed.String(), "vibe", "registered", "~/.vibe/hooks.toml")
+
+	failed := deregisterPhase(uninstallOptions{Home: home, Host: envMap(), Yes: true, Colors: report.NewStyle(false, false)}, strings.NewReader(""), &listed)
+	if failed {
+		t.Fatalf("vibe de-registration failed:\n%s", listed.String())
+	}
+	data, err := os.ReadFile(hooksPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "# corral:begin") || !strings.Contains(string(data), "name = \"user\"") {
+		t.Fatalf("vibe block was not removed correctly:\n%s", data)
+	}
+}

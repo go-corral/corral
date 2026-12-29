@@ -1,6 +1,6 @@
 # corral-helper
 
-A Claude Code plugin that helps users install, configure, run, and troubleshoot [corral](../../README.md) and corral sessions.
+A Claude Code plugin that helps users install, configure, run, and troubleshoot [corral](../../README.md) and corral sessions. It supports Claude Code, pi, opencode, and Mistral Vibe.
 
 The plugin provides one skill, `corral`. It triggers for setup, config edits, provider
 access, blocked operations, audit logs, always-blocked paths, and related sandbox

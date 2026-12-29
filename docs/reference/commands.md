@@ -18,7 +18,7 @@ fixes a problem. When the locale is not UTF-8, the output uses ASCII: `[x]`, `[!
 corral run [agent] [flags] [-- agent-args]
 ```
 
-Launches `claude` (the default), `pi`, or `opencode` inside the sandbox. Everything after `--` is passed to the agent unchanged, after the arguments from [`agents.<agent>.args`](config.md#agentsagentargs). Before run, new or changed repository config, enabled session-hook executables and a kubeconfig in a sandbox-writable location require interactive [content approval](../explanation/trust-gate.md) before launch.
+Launches `claude` (the default), `pi`, `opencode`, or `vibe` inside the sandbox. Everything after `--` is passed to the agent unchanged, after the arguments from [`agents.<agent>.args`](config.md#agentsagentargs). Before run, new or changed repository config, enabled session-hook executables and a kubeconfig in a sandbox-writable location require interactive [content approval](../explanation/trust-gate.md) before launch.
 
 | Flag               | Effect                                                                                                   |
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
@@ -44,12 +44,14 @@ changes nothing. `--remove` removes only what corral installed; a later plain
 `corral sync` installs it again. A real sync, including `--remove`, requires approval for
 new or changed repository config. `--dry-run` does not.
 
+`corral sync vibe` writes a marked block with `pre_tool`, `post_tool`, `pre_agent`, and `session_start` hooks.
+
 Each saved Claude Code command checks that the registered corral binary still exists
 before running it. Sync also recognizes an older `<bin> hook <sub>` registration and
 replaces it with the checked form.
 
 Sync prints one line per message, marked `✓`, or unmarked with `--dry-run`, then the
-`settings.json` diff:
+agent's config diff:
 
 ```text
 corral sync   claude
@@ -66,12 +68,12 @@ rejects paths containing a double quote, `$`, a backtick, a backslash, or a cont
 character because those characters would remain active in the saved shell command. If
 validation fails, sync writes nothing.
 
-| Flag                | Effect                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `--dry-run`         | Print what would change without writing.                                                        |
-| `--remove`          | Remove corral's hook entries or presence-warning extensions                                     |
-| `--settings <path>` | `settings.json` to update (claude; default: `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json`). |
-| `--binary <path>`   | corral binary path to register (claude; default: this executable).                              |
+| Flag                | Effect                                                      |
+| ------------------- | ----------------------------------------------------------- |
+| `--dry-run`         | Print what would change without writing.                    |
+| `--remove`          | Remove corral's hook configs or presence-warning extensions |
+| `--settings <path>` | Config file to update.                                      |
+| `--binary <path>`   | corral binary path to register (default: this executable).  |
 
 ## corral doctor
 
@@ -126,6 +128,7 @@ needs attention ─────────────────────�
 - **pi presence warning:** the `presence backstop` check reports a missing or outdated
   extension. Run `corral sync pi`.
 - **opencode:** the `policy plugin` check reports the embedded plugin. The `presence backstop` check reports a missing or outdated plugin file. Run `corral sync opencode`.
+- **Vibe hooks:** a healthy check reports `registered for this binary`. `corral sync vibe` repairs missing and stale hooks.
 - **Providers:** an unavailable provider fails when the config requires it and warns
   when it is optional. With an invalid config, `doctor` does not check providers.
 - **Update check:** `update.checkOnStart: false` warns with the date of the last check.
@@ -278,6 +281,8 @@ The policy enforcer. The agent integration invokes it for tool calls, prompts, a
 selected tool results, with a JSON event on stdin. For a tool call, exit `0` allows the
 call and exit `2` blocks it. `corral sync` registers the command; you never run it by
 hand.
+
+The four events accept `--agent vibe` for Vibe payloads and responses: `pre-tool-use`, `post-tool-use`, `session-start`, and `user-prompt-submit`. Without the flag, input and output stay in Claude Code's format. Another agent value is a bad argument and exits `2`.
 
 ## corral version
 

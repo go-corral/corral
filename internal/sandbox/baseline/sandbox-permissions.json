@@ -290,6 +290,12 @@
       "archs": ["macos"]
     },
     {
+      "path": "/dev/fd",
+      "description": "fdesc directory node, opened directly by harnesses that pipe commands through it",
+      "recursive": false,
+      "archs": ["macos"]
+    },
+    {
       "path": "^/dev/fd/",
       "description": "Process-substitution / inherited fds",
       "writeable": true,

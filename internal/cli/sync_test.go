@@ -419,3 +419,15 @@ func TestWriteSyncReport(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncVibeFreshPrintsDiff(t *testing.T) {
+	home := t.TempDir()
+	isolateConfigEnv(t, home, home)
+	t.Setenv("VIBE_HOME", filepath.Join(home, ".vibe"))
+	settings := filepath.Join(home, "custom", "hooks.toml")
+	out := runSync(t, "vibe", "--settings", settings, "--binary", "/usr/local/bin/corral")
+	mustContain(t, out, "registered hooks: corral-pre-tool", "hook pre-tool-use --agent vibe", "@@")
+	if _, err := os.Stat(settings); err != nil {
+		t.Fatal(err)
+	}
+}

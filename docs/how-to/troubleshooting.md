@@ -97,9 +97,17 @@ corral run opencode
 
 To stop the warning without corral, delete `corral-presence.js` in the `plugins` directory of opencode's config directory or run `corral sync opencode --remove`.
 
+## `this Vibe session is NOT sandboxed`
+
+A plain `vibe` launch blocks the first user prompt with this warning. Resubmit the prompt to continue unsandboxed, or see [the presence warning](../explanation/threat-model.md#the-presence-warning) for the launch command and opt-outs.
+
 ## An opencode command fails on `--standalone`
 
 `corral run opencode` adds `--standalone` to the opencode arguments. The commands `serve`, `service`, `mcp add`, `plugin add`, `plugin remove`, `upgrade`, `uninstall`, `pair`, `debug paths`, and `debug heap-dump` reject that flag and exit with opencode's usage error. They manage host state. Run them without corral.
+
+## `<path> replaces corral's <hook>`
+
+Rename or remove a replaced hook in the file named by `corral doctor`; managed `hooks.d/*.toml` files are included. Launch asks for confirmation after the warning when it is interactive.
 
 ## Hooks do not seem to run
 

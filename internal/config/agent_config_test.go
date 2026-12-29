@@ -8,6 +8,7 @@ import (
 	"github.com/go-corral/corral/internal/agents/claude"
 	"github.com/go-corral/corral/internal/agents/opencode"
 	"github.com/go-corral/corral/internal/agents/pi"
+	"github.com/go-corral/corral/internal/agents/vibe"
 )
 
 // drift guard: agentConfig() must dispatch every registered agent to its own config-owned
@@ -20,6 +21,7 @@ func TestAgentConfigDispatch(t *testing.T) {
 		"claude":   reflect.TypeOf(claude.Config{}),
 		"pi":       reflect.TypeOf(pi.Config{}),
 		"opencode": reflect.TypeOf(opencode.Config{}),
+		"vibe":     reflect.TypeOf(vibe.Config{}),
 	}
 	for _, name := range agents.Known() {
 		wantType, ok := want[name]

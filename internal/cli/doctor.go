@@ -103,6 +103,7 @@ func agentsArea(cfg *config.Config, cfgErr error, home string, homeErr error) do
 	if cfgErr == nil {
 		configured = agents.LookupOrDefault(cfg.EffectiveAgent()).Name()
 	}
+	workDir, _ := os.Getwd()
 	var installed []string
 	for _, name := range agents.Known() {
 		ag, _ := agents.Lookup(name)
@@ -121,7 +122,7 @@ func agentsArea(cfg *config.Config, cfgErr error, home string, homeErr error) do
 				Value: "cannot resolve home", Reason: homeErr.Error()})
 			continue
 		}
-		for _, ch := range ag.Doctor(agents.StatusInput{Home: home, Host: host, Self: self}) {
+		for _, ch := range ag.Doctor(agents.StatusInput{Home: home, Host: host, Self: self, WorkDir: workDir}) {
 			ch.Label, ch.Value = name, ch.Label+" "+ch.Value
 			a.checks = append(a.checks, ch)
 		}

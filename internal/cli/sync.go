@@ -17,10 +17,10 @@ func cmdSync(args []string) int {
 	agentName, args := splitAgentArg(args)
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
 	var (
-		settings = fs.String("settings", "", "settings.json to update (claude; default: $CLAUDE_CONFIG_DIR or ~/.claude/settings.json)")
-		binary   = fs.String("binary", "", "corral binary path to register (claude; default: this executable)")
+		settings = fs.String("settings", "", "settings file to update (claude default: $CLAUDE_CONFIG_DIR or ~/.claude/settings.json; vibe default: $VIBE_HOME or ~/.vibe/hooks.toml)")
+		binary   = fs.String("binary", "", "corral binary path to register (claude, vibe; default: this executable)")
 		dryRun   = fs.Bool("dry-run", false, "print what would change without writing")
-		remove   = fs.Bool("remove", false, "de-register corral's enforcement (claude: strip corral's hooks from settings.json; pi: delete the presence backstop)")
+		remove   = fs.Bool("remove", false, "de-register corral's enforcement (claude: strip corral's hooks from settings.json; vibe: strip corral's block from hooks.toml; pi: delete the presence backstop)")
 	)
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: corral sync [agent] [flags]")

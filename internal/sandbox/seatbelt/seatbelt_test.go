@@ -177,6 +177,11 @@ func TestCompileMacOSBaselineBehavior(t *testing.T) {
 	if !hasItem(read, sbRegex, "^/dev/fd/") {
 		t.Error("^/dev/fd/ must be a read regex")
 	}
+	// The /dev/fd node itself (not only /dev/fd/N children): harnesses open the
+	// fdesc directory when piping through /dev/fd.
+	if !hasItem(read, sbLiteral, "/dev/fd") {
+		t.Error("/dev/fd must be a read literal")
+	}
 
 	if !hasItem(write, sbSubpath, "/Users/u/Library/Keychains") {
 		t.Error("$HOME/Library/Keychains must be writable")

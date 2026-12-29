@@ -2,7 +2,7 @@
 name: corral
 description: >-
   Help install, configure, run, update, uninstall, and troubleshoot corral, the coding-agent
-  sandbox for Claude Code, pi, and opencode. Trigger when the user mentions corral, an agent sandbox,
+  sandbox for Claude Code, pi, opencode, and Mistral Vibe. Trigger when the user mentions corral, an agent sandbox,
   doctor/sync/validate/run, .corral.yml, provider setup, filesystem or environment grants,
   session hooks, agent notes or the session-start note, blocked tool calls, the audit log,
   always-blocked paths, masked credential directories, or a vague report that the sandbox
@@ -80,7 +80,7 @@ byte-counted. See [audit-log.md](references/reference/audit-log.md).
 corral has two execution paths:
 
 - `corral run` builds the OS sandbox, sets up enabled providers, starts a supported agent and stays alive for the session. Its sidecar evaluates the policy and writes the audit log.
-- `corral hook` is the fast client that Claude Code invokes for tool calls, prompts and selected results. It forwards each event to the sidecar.
+- `corral hook` is the fast client that Claude Code and Vibe (`--agent vibe`) invoke for tool calls, prompts and selected results. It forwards them to the sidecar.
 - The pi policy extension and the opencode policy plugin send events to the sidecar directly.
 
 Session hooks under `providers.hooks` are different: they are operator-approved host
@@ -106,9 +106,9 @@ blocked path remains unavailable. Read
 [threat-model.md](references/explanation/threat-model.md) before advising on a security
 limit.
 
-`CORRAL_DISABLE_HOOKS` is only a deliberate opt-out for a bare, unsandboxed Claude Code
-session. It is ignored inside `corral run` and is never a fix for a policy denial.
-`CORRAL_PRESENCE_ACK` silences only Claude's bare-session warning. `net: open` is the only
+`CORRAL_DISABLE_HOOKS` is a deliberate opt-out for bare, unsandboxed Claude Code and Vibe
+sessions. It is ignored inside `corral run` and is never a fix for a policy denial.
+`CORRAL_PRESENCE_ACK` silences only the bare-session warning for Claude Code and Vibe. `net: open` is the only
 supported network mode; do not invent `net: none`.
 
 ## Make config changes safely
@@ -145,7 +145,7 @@ Inside an active corral sandbox, policy blocks writes to corral's config files. 
   [uninstall.md](references/how-to/uninstall.md).
 - **Commands and flags:** [commands.md](references/reference/commands.md).
 - **Config keys and defaults:** [config.md](references/reference/config.md).
-- **Claude Code, pi, and opencode:** [agents.md](references/reference/agents.md).
+- **Claude Code, pi, opencode, and Vibe:** [agents.md](references/reference/agents.md).
 - **SSH, Docker, or private home:** [providers.md](references/how-to/providers.md).
 - **Kubernetes:** [kubernetes.md](references/how-to/kubernetes.md). Ask which clusters and contexts the session needs and which one is the default. Declare several clusters in `providers.kubernetes.clusters`. Do not recommend `preProvisioned` mode without explaining that users with `edit` in its dedicated namespace share all access assigned to the ServiceAccount group.
 - **GitLab:** [gitlab.md](references/how-to/gitlab.md). Confirm the instance runs GitLab
