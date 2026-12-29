@@ -37,6 +37,7 @@ func writeUsage(w io.Writer, c report.Style) {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, c.Dim+`Run "corral <command> -h" for command-specific flags.`+c.Reset)
+	fmt.Fprintln(w, c.Dim+"Docs and source: https://github.com/go-corral/corral"+c.Reset)
 }
 
 // Main is the entry point. It returns the process exit code.
