@@ -37,6 +37,9 @@ func TestMainNoArgs(t *testing.T) {
 	if !strings.Contains(usage, "Usage:") || !strings.Contains(usage, "corral") {
 		t.Errorf("stdout must contain usage, got: %q", usage)
 	}
+	if !strings.Contains(usage, "https://github.com/go-corral/corral") {
+		t.Errorf("stdout must contain the repository URL, got: %q", usage)
+	}
 }
 
 // A bad flag returns (2, false).
@@ -103,7 +106,8 @@ func TestWriteUsage(t *testing.T) {
 		"                    binary and config stay\n" +
 		"    version         Print the version\n" +
 		"\n" +
-		"Run \"corral <command> -h\" for command-specific flags.\n"
+		"Run \"corral <command> -h\" for command-specific flags.\n" +
+		"Docs and source: https://github.com/go-corral/corral\n"
 	if unicode.String() != want {
 		t.Errorf("usage:\n%s\nwant:\n%s", unicode.String(), want)
 	}
@@ -123,7 +127,8 @@ func TestWriteUsage(t *testing.T) {
 		"                    binary and config stay\n" +
 		"     version        Print the version\n" +
 		"\n" +
-		"Run \"corral <command> -h\" for command-specific flags.\n"
+		"Run \"corral <command> -h\" for command-specific flags.\n" +
+		"Docs and source: https://github.com/go-corral/corral\n"
 	if ascii.String() != wantASCII {
 		t.Errorf("ASCII usage:\n%s\nwant:\n%s", ascii.String(), wantASCII)
 	}
