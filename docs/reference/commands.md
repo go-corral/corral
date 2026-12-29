@@ -37,14 +37,14 @@ Launches `claude` (the default), `pi`, `opencode`, or `vibe` inside the sandbox.
 corral sync [agent] [flags]
 ```
 
-Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions. The `--settings` default is `$CLAUDE_CONFIG_DIR` or `~/.claude/settings.json` for Claude Code, and `$VIBE_HOME/hooks.toml` or `~/.vibe/hooks.toml` for Vibe.
+Updates the selected agent's corral config. For `claude`, it merges policy-hook registrations into `settings.json`. For `pi` and `opencode`, it installs the unsandboxed-session warning extensions.
 
 Sync compares the current files before writing, so running it when everything is current
 changes nothing. `--remove` removes only what corral installed; a later plain
 `corral sync` installs it again. A real sync, including `--remove`, requires approval for
 new or changed repository config. `--dry-run` does not.
 
-`corral sync vibe` writes a marked block with `pre_tool`, `post_tool`, `pre_agent`, and `session_start` hooks. It preserves other bytes and replaces a stale block in place. It refuses invalid TOML, an inline `hooks` array, unmatched markers, and corral hook name collisions outside the block. `--dry-run` prints the pending diff without writing. For Vibe, `--remove` removes only the marked block and deletes `hooks.toml` when nothing but whitespace remains.
+`corral sync vibe` writes a marked block with `pre_tool`, `post_tool`, `pre_agent`, and `session_start` hooks.
 
 Each saved Claude Code command checks that the registered corral binary still exists
 before running it. Sync also recognizes an older `<bin> hook <sub>` registration and
@@ -68,12 +68,12 @@ rejects paths containing a double quote, `$`, a backtick, a backslash, or a cont
 character because those characters would remain active in the saved shell command. If
 validation fails, sync writes nothing.
 
-| Flag                | Effect                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `--dry-run`         | Print what would change without writing.                                                        |
-| `--remove`          | Remove corral's hook entries, Vibe marked block, or presence-warning extensions                 |
-| `--settings <path>` | `settings.json` or `hooks.toml` to update (claude or vibe; defaults above).                     |
-| `--binary <path>`   | corral binary path to register (claude and vibe; default: this executable).                     |
+| Flag                | Effect                                                      |
+| ------------------- | ----------------------------------------------------------- |
+| `--dry-run`         | Print what would change without writing.                    |
+| `--remove`          | Remove corral's hook configs or presence-warning extensions |
+| `--settings <path>` | Config file to update.                                      |
+| `--binary <path>`   | corral binary path to register (default: this executable).  |
 
 ## corral doctor
 
@@ -128,7 +128,7 @@ needs attention ─────────────────────�
 - **pi presence warning:** the `presence backstop` check reports a missing or outdated
   extension. Run `corral sync pi`.
 - **opencode:** the `policy plugin` check reports the embedded plugin. The `presence backstop` check reports a missing or outdated plugin file. Run `corral sync opencode`.
-- **Vibe hooks:** a healthy check reports `registered for this binary`. `corral sync vibe` repairs missing and stale hooks. A replaced hook must be renamed or removed in the named file. Invalid registrations also name the file and fix. This includes managed `hooks.toml`, managed `hooks.d/*.toml`, and the project's `.vibe/hooks.toml`. An interactive launch asks for confirmation after a warning.
+- **Vibe hooks:** a healthy check reports `registered for this binary`. `corral sync vibe` repairs missing and stale hooks.
 - **Providers:** an unavailable provider fails when the config requires it and warns
   when it is optional. With an invalid config, `doctor` does not check providers.
 - **Update check:** `update.checkOnStart: false` warns with the date of the last check.

@@ -49,7 +49,7 @@ those files.
 
 ### 2. The hook fails closed
 
-The `corral hook` policy path returns only allow or block for a tool call. Malformed input, an unknown event, a rule error, or another evaluation failure result in blocks. Inside a `corral run` session, the hook forwards tool calls, prompts, and selected results to the sidecar. If the sidecar is missing, unreachable, silent or failing, `PreToolUse` blocks with `blocked by corral policy [hook:fail-closed]: cannot evaluate policy`. `PostToolUse` withholds the result. `UserPromptSubmit` scans the prompt and warns once asking for a resubmit when it recognizes a credential.
+The `corral hook` policy path returns only allow or block for a tool call. Malformed input, an unknown event, a rule error, or another evaluation failure result in blocks. Inside a `corral run` session, the hook forwards each event to the sidecar. If the sidecar is missing, unreachable, silent or failing, `PreToolUse` blocks with `blocked by corral policy [hook:fail-closed]: cannot evaluate policy`. `PostToolUse` withholds the result. `UserPromptSubmit` scans the prompt and warns once asking for a resubmit when it recognizes a credential.
 
 The opencode and pi policy extensions send their events to the sidecar directly. A failed tool call or user command check blocks with `cannot evaluate policy` and the cause. A failed tool result check withholds the output. A failed prompt scan holds the prompt back and shows `cannot evaluate policy` with the cause. A failed session start request leaves the sandbox note out.
 

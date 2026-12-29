@@ -220,11 +220,9 @@ opencode has no settings besides [`args`](#agentsagentargs).
 
 ### `agents.vibe`
 
-Vibe accepts only [`args`](#agentsagentargs) and `telemetry`; other keys are rejected. The default is `telemetry: false`.
+Vibe accepts only [`args`](#agentsagentargs) and `telemetry` (default `telemetry: false`).
 
-With Vibe selected, corral sets `VIBE_ENABLE_TELEMETRY=false`, which also stops Vibe's feature rollouts. Set `telemetry: true` to leave telemetry and feature rollouts under Vibe's control.
-
-`VIBE_ENABLE_AUTO_UPDATE` is not reserved. An `env.set` entry can override it. corral warns before launch and uses the configured value after any confirmation.
+For Vibe, corral sets `VIBE_ENABLE_TELEMETRY=false`, which also stops Vibe's feature rollouts. Set `telemetry: true` to reenable telemetry and feature rollouts.
 
 ### `agents.<agent>.args`
 
